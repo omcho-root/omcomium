@@ -7,8 +7,12 @@ $env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";"
 $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
 $tag = "v$version"
 if (-not (Get-Command gh -ErrorAction SilentlyContinue)) { throw "GitHub CLI (gh) not found. Install it from https://cli.github.com and run: gh auth login" }
-gh release view $tag --repo omcho-root/omcomium *> $null
-if ($LASTEXITCODE -eq 0) { throw "Release $tag already exists. Raise the version in package.json (currently $version) and save the file, then run this again." }
+# "release not found" is the normal answer here, so don't let PowerShell treat it as a failure.
+$ErrorActionPreference = "Continue"
+gh release view $tag --repo omcho-root/omcomium 2>&1 | Out-Null
+$exists = ($LASTEXITCODE -eq 0)
+$ErrorActionPreference = "Stop"
+if ($exists) { throw "Release $tag already exists. Raise the version in package.json (currently $version) and save the file, then run this again." }
 Write-Host "Building Omcomium $version ..."
 npm run build
 if ($LASTEXITCODE -ne 0) { throw "Build failed." }
