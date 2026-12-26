@@ -15,6 +15,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { app, ipcMain, net, shell } = require('electron');
 
+const APP_PACK = (() => { try { return Number(require('../package.json').omcomium.pack) || 0; } catch { return 0; } })();
 const ALLOWED_EXT = ['.exe', '.appimage', '.deb'];
 let stateFile;
 let state = { updateUrl: 'omcho-root/omcomium', autoCheck: true, lastChecked: null, installing: null, history: [] };
@@ -45,6 +46,7 @@ function cmp(a, b) {
   return 0;
 }
 
+const label = (i) => i.pack ? `Omcomium Pack ${i.pack}` : `Omcomium ${i.version}`;
 function fail(code, message) { const e = new Error(message); e.code = code; return e; }
 
 async function fetchText(url, accept) {
@@ -76,13 +78,14 @@ async function readFeed() {
     const asset = assets.find(a => want.test(a.name)) || assets.find(a => /\.exe$/i.test(a.name) && process.platform === 'win32');
     info = {
       version: String(data.tag_name || '').replace(/^v/i, ''),
+      pack: Number((/Pack\s*(\d+)/i.exec(`${data.name || ''} ${data.tag_name || ''}`) || [])[1]) || 0,
       notes: data.body || '',
       url: asset && asset.browser_download_url,
       size: asset && asset.size,
       date: data.published_at
     };
   } else {
-    info = { version: String(data.version || '').replace(/^v/i, ''), notes: data.notes || '', url: data.url, size: data.size, sha256: data.sha256, date: data.date };
+    info = { version: String(data.version || '').replace(/^v/i, ''), notes: data.notes || '', url: data.url, size: data.size, sha256: data.sha256, date: data.date, pack: Number(data.pack) || 0 };
     if (info.url) { try { info.url = new URL(info.url, feedUrl).href; } catch { info.url = null; } }
   }
   if (!/^\d+(\.\d+)*/.test(info.version)) {
@@ -151,12 +154,12 @@ async function download(sender) {
     }
     fs.renameSync(partial, target);
     downloaded = { file: target, version: info.version };
-    log(`Omcomium ${info.version}`, 'Downloaded', info.version);
+    log(label(info), 'Downloaded', info.version);
     if (sender && !sender.isDestroyed()) sender.send('upd-progress', { received, total: total || received });
     return { file: target };
   } catch (e) {
     try { fs.unlinkSync(partial); } catch {}
-    if (e.code !== 'CANCELLED') log(`Omcomium ${info.version}`, 'Failed', info.version);
+    if (e.code !== 'CANCELLED') log(label(info), 'Failed', info.version);
     throw e;
   } finally { abortCtl = null; }
 }
@@ -164,7 +167,7 @@ async function download(sender) {
 async function install() {
   if (!downloaded || !fs.existsSync(downloaded.file)) throw fail('NOTHING', 'The update file is no longer available. Download it again.');
   state.installing = downloaded.version;
-  log(`Omcomium ${downloaded.version}`, 'Installer started', downloaded.version);
+  log(label(pending && pending.version === downloaded.version ? pending : { version: downloaded.version }), 'Installer started', downloaded.version);
   if (process.platform === 'win32' && downloaded.file.toLowerCase().endsWith('.exe')) {
     const err = await shell.openPath(downloaded.file);
     if (err) throw fail('LAUNCH', `Couldn't start the installer: ${err}`);
@@ -199,6 +202,7 @@ function init({ userDataPath, onAvailable }) {
 
   ipcMain.handle('upd-get-state', guard(() => ({
     currentVersion: app.getVersion(),
+    currentPack: APP_PACK,
     versions: { chrome: process.versions.chrome, electron: process.versions.electron, node: process.versions.node },
     platform: process.platform,
     updateUrl: state.updateUrl,

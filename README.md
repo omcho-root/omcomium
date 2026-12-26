@@ -274,3 +274,13 @@ Omcomium's data folder, run only in normal windows (never Incognito), and can be
 removed on the same page. Electron supports only part of Chrome's extension APIs: content-script
 and background-script extensions often work; declarativeNetRequest blockers, toolbar popups and
 the Chrome Web Store do not.
+
+## Packs (like Service Packs)
+
+A **Pack** is a bigger milestone update ("Omcomium Pack 1", "Pack 2", …). Normal fixes stay plain
+versions in between. To ship one, add `-Pack N`:
+
+    .\scripts\release.ps1 "Pack 1: Extensions, Update Manager, new tab" -Pack 1
+
+This sets `"omcomium": { "pack": N }` in `package.json`, names the GitHub release
+"Omcomium Pack N (version)", and the Update Manager and About page show it.

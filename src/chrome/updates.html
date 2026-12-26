@@ -180,6 +180,7 @@ let st = { history: [], versions: {} };
 let phase = 'idle';          // idle | checking | uptodate | available | downloading | ready | error
 let info = null, prog = null, err = null, showNotes = false, savedToast = false;
 
+const nice = (v, pack) => pack ? `Omcomium Pack ${pack} (version ${v})` : `version ${v}`;
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const bytes = (n) => { if (!n) return ''; const u = ['B', 'KB', 'MB', 'GB']; let i = 0; while (n >= 1024 && i < 3) { n /= 1024; i++; } return n.toFixed(i ? 1 : 0) + ' ' + u[i]; };
 function when(t) {
@@ -215,7 +216,7 @@ function homeHtml() {
       bar = `<div class="bar indeterminate"><div class="fill"></div></div>`;
       break;
     case 'available':
-      head = ['yellow', `Version ${esc(info.version)} is available`];
+      head = ['yellow', info.pack ? `${esc(nice(info.version, info.pack))} is available` : `Version ${esc(info.version)} is available`];
       text = `An important update for Omcomium is ready to download${info.size ? ' (' + bytes(info.size) + ')' : ''}.`;
       actions = `<button class="btn primary" id="act-install">Install updates</button>
                  <button class="link" id="act-notes">${showNotes ? 'Hide details' : 'View details'}</button>`;
@@ -229,7 +230,7 @@ function homeHtml() {
       break; }
     case 'ready':
       head = ['green', 'The update is ready to install'];
-      text = `Version ${esc(info.version)} has been downloaded and checked. Omcomium will close so the installer can run.`;
+      text = `${esc(info.pack ? nice(info.version, info.pack) : 'Version ' + info.version)} has been downloaded and checked. Omcomium will close so the installer can run.`;
       actions = `<button class="btn primary" id="act-run">Install now</button>`;
       break;
     case 'uptodate':
@@ -253,7 +254,7 @@ function homeHtml() {
   const facts = `<table class="facts">
       <tr><td>Most recent check for updates:</td><td>${esc(when(st.lastChecked))}</td></tr>
       <tr><td>Updates were installed:</td><td>${esc(st.lastInstalled ? when(st.lastInstalled) : 'Never')}</td></tr>
-      <tr><td>Installed version:</td><td>Omcomium ${esc(st.currentVersion || '')}</td></tr>
+      <tr><td>Installed version:</td><td>Omcomium ${esc(st.currentVersion || '')}${st.currentPack ? ' — Pack ' + esc(st.currentPack) : ''}</td></tr>
       <tr><td>You receive updates:</td><td>${st.autoCheck ? 'Checked automatically when Omcomium starts' : 'Only when you check'}</td></tr>
     </table>`;
   return `<div><h1>Keep Omcomium up to date</h1>
@@ -293,6 +294,7 @@ function aboutHtml() {
     <div class="panel"><div class="art"><img src="assets/update-manager.png" alt=""></div><div class="body">
     <table class="facts">
       <tr><td>Omcomium</td><td>${esc(st.currentVersion)}</td></tr>
+      <tr><td>Pack</td><td>${st.currentPack ? 'Omcomium Pack ' + esc(st.currentPack) : 'None yet'}</td></tr>
       <tr><td>Chromium engine</td><td>${esc(v.chrome)}</td></tr>
       <tr><td>Electron</td><td>${esc(v.electron)}</td></tr>
       <tr><td>Node.js</td><td>${esc(v.node)}</td></tr>
