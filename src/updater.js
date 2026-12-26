@@ -50,7 +50,7 @@ function fail(code, message) { const e = new Error(message); e.code = code; retu
 async function fetchText(url, accept) {
   let res;
   try {
-    res = await net.fetch(url, { headers: { 'User-Agent': 'Omcomium-Update-Manager', Accept: accept || '*/*' }, cache: 'no-store' });
+    res = await net.fetch(url, { headers: { 'User-Agent': 'Omcomium-Update-Manager', Accept: accept || '*/*', 'X-GitHub-Api-Version': '2022-11-28' }, cache: 'no-store' });
   } catch (e) {
     throw fail('UNREACHABLE', `Couldn't reach the update server (${String(e.message || e).replace(/^net::/, '')}).`);
   }
@@ -63,9 +63,10 @@ async function readFeed() {
   if (!src) throw fail('NO_SOURCE', 'No update source has been set.');
   const isRepo = /^[\w.-]+\/[\w.-]+$/.test(src);
   const feedUrl = isRepo ? `https://api.github.com/repos/${src}/releases/latest` : src;
+  const where = isRepo ? `GitHub repository "${src}"` : `"${src}"`;
   if (!/^https:\/\//i.test(feedUrl)) throw fail('INSECURE', 'The update source must start with https://.');
   let data;
-  try { data = JSON.parse(await fetchText(feedUrl, 'application/json')); }
+  try { data = JSON.parse(await fetchText(feedUrl, isRepo ? 'application/vnd.github+json' : 'application/json')); }
   catch (e) { if (e.code) throw e; throw fail('BAD_FEED', 'The update source did not return valid data.'); }
 
   let info;
@@ -84,7 +85,10 @@ async function readFeed() {
     info = { version: String(data.version || '').replace(/^v/i, ''), notes: data.notes || '', url: data.url, size: data.size, sha256: data.sha256, date: data.date };
     if (info.url) { try { info.url = new URL(info.url, feedUrl).href; } catch { info.url = null; } }
   }
-  if (!/^\d+(\.\d+)*/.test(info.version)) throw fail('BAD_FEED', 'The update source has no valid version number.');
+  if (!/^\d+(\.\d+)*/.test(info.version)) {
+    const hint = data && data.message ? ` It said: "${String(data.message).slice(0, 120)}".` : isRepo ? ' Make sure the repository has a published release with a tag like v1.0.1.' : ' The file needs a "version" field such as "1.0.1".';
+    throw fail('BAD_FEED', `Couldn't find a version number in ${where}.${hint}`);
+  }
   return info;
 }
 
