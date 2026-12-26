@@ -42,6 +42,16 @@ if (location.protocol === 'file:' && location.pathname.endsWith('/updates.html')
   });
 }
 
+if (location.protocol === 'file:' && location.pathname.endsWith('/extensions.html')) {
+  contextBridge.exposeInMainWorld('omcomiumExtensions', {
+    list: () => ipcRenderer.invoke('ext-list'),
+    add: () => ipcRenderer.invoke('ext-add'),
+    toggle: (key) => ipcRenderer.invoke('ext-toggle', key),
+    remove: (key) => ipcRenderer.invoke('ext-remove', key),
+    open: (key, which) => ipcRenderer.invoke('ext-open', key, which)
+  });
+}
+
 // Make the page-visible browser identity (navigator.userAgentData) agree with
 // the User-Agent and sec-ch-ua headers set in main.js — see the comment on
 // setupChromeIdentityFor there. Runs in the page's own world, before the

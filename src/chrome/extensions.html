@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Omcomium Extensions</title>
+<style>
+  /* Windows 7 "Windows Update" look: Aero-blue navigation bar, pale task pane,
+     white content area, glossy buttons and a green progress bar. */
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font: 12px "Segoe UI", Tahoma, Arial, sans-serif;
+    color: #1b1b1b;
+    background: #fff;
+    display: flex; flex-direction: column;
+    -webkit-user-select: none; user-select: none;
+  }
+  a, .link { color: #0066cc; text-decoration: none; cursor: pointer; background: none; border: 0; font: inherit; padding: 0; }
+  a:hover, .link:hover { color: #3399ff; text-decoration: underline; }
+  :focus-visible { outline: 1px dotted #000; outline-offset: 2px; }
+
+  /* Navigation bar */
+  .navbar {
+    height: 44px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 12px;
+    background: linear-gradient(#f9fbfe 0, #eaf1fa 48%, #dce7f5 52%, #e6eef8 100%);
+    border-bottom: 1px solid #a9bcd6;
+  }
+  .nav-btn {
+    width: 28px; height: 28px; border-radius: 50%; border: 1px solid #8ea5c4;
+    background: radial-gradient(circle at 50% 30%, #fff, #d7e3f3 70%);
+    color: #3a5a8c; font-size: 14px; line-height: 1; cursor: pointer; display: grid; place-items: center;
+  }
+  .nav-btn:hover { border-color: #3c7fb1; background: radial-gradient(circle at 50% 30%, #fff, #bde4fb 75%); }
+  .crumbs {
+    flex: 1; height: 26px; display: flex; align-items: center; gap: 6px; padding: 0 8px;
+    background: #fff; border: 1px solid #9fb3cf; border-radius: 3px; box-shadow: inset 0 1px 2px rgba(0,0,0,.08);
+  }
+  .crumbs img { width: 14px; height: 20px; object-fit: cover; object-position: 50% 45%; }
+  .crumbs .sep { color: #6a7d99; font-size: 10px; }
+  .crumbs span.cur { color: #1b1b1b; }
+
+  .layout { flex: 1; display: flex; min-height: 0; }
+
+  /* Task pane */
+  .side {
+    width: 232px; flex: none; padding: 18px 12px; overflow: auto;
+    background: linear-gradient(#f6f9fd, #e9f0f9);
+    border-right: 1px solid #cdd9ea;
+  }
+  .side h3 { margin: 0 0 6px; font-size: 12px; font-weight: normal; color: #3a4a66; }
+  .side .task {
+    display: flex; align-items: center; gap: 8px; width: 100%; text-align: left;
+    padding: 5px 8px; margin: 1px 0; border: 1px solid transparent; border-radius: 3px;
+    color: #0066cc; background: none; font: inherit; cursor: pointer;
+  }
+  .side .task svg { width: 16px; height: 16px; flex: none; }
+  .side .task:hover { border-color: #b7d3ee; background: linear-gradient(#f4faff, #dcebf9); color: #0b4ea2; }
+  .side .task.active { border-color: #8fb5df; background: linear-gradient(#e9f4fe, #cfe4f8); color: #0b3d83; cursor: default; }
+  .side hr { border: 0; border-top: 1px solid #d0dbea; margin: 14px 0; }
+
+  /* Content */
+  .main { flex: 1; overflow: auto; padding: 22px 30px 40px; }
+  .main > div { max-width: 780px; }
+  h1 { font-size: 21px; font-weight: normal; color: #1e3a6e; margin: 0 0 4px; }
+  .lead { margin: 0 0 18px; color: #333; font-size: 12px; }
+  .panel {
+    border: 1px solid #a3c3e4; border-radius: 4px; padding: 20px 22px;
+    background: linear-gradient(#ffffff 0, #f5f9fd 100%);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.9);
+    display: flex; gap: 26px; align-items: flex-start;
+  }
+  .panel .art { flex: none; width: 128px; }
+  .panel .art img { width: 128px; display: block; mix-blend-mode: multiply; }
+  .panel .body { flex: 1; min-width: 0; }
+  .head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .head svg { width: 34px; height: 34px; flex: none; }
+  .head h2 { margin: 0; font-size: 17px; font-weight: normal; color: #1e3a6e; }
+  .body p { margin: 0 0 10px; line-height: 1.5; }
+  .actions { display: flex; align-items: center; gap: 10px; margin: 14px 0 4px; flex-wrap: wrap; }
+
+  .facts { margin: 16px 0 0; border-collapse: collapse; }
+  .facts td { padding: 3px 0; vertical-align: top; }
+  .facts td:first-child { padding-right: 18px; color: #444; white-space: nowrap; }
+  .facts td:last-child { color: #111; }
+
+  /* Buttons */
+  .btn {
+    font: 12px "Segoe UI", Tahoma, sans-serif; color: #000; cursor: pointer;
+    min-height: 23px; padding: 2px 16px; border: 1px solid #707070; border-radius: 3px;
+    background: linear-gradient(#f2f2f2 0, #ebebeb 50%, #dddddd 50%, #cfcfcf 100%);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.85);
+  }
+  .btn:hover:not(:disabled) { border-color: #3c7fb1; background: linear-gradient(#eaf6fd 0, #d9f0fc 50%, #bee6fd 50%, #a7d9f5 100%); }
+  .btn:active:not(:disabled) { border-color: #2c628b; background: linear-gradient(#e5f4fc 0, #c4e5f6 50%, #98d1ef 50%, #68b3db 100%); }
+  .btn.primary { border-color: #3c7fb1; box-shadow: inset 0 0 0 1px rgba(255,255,255,.85), inset 0 0 3px 1px rgba(55,160,217,.55); }
+  .btn:disabled { color: #838383; border-color: #adb2b5; background: #f4f4f4; cursor: default; box-shadow: none; }
+
+  /* Progress bar (Windows 7 green with a moving sheen) */
+  .bar {
+    position: relative; height: 16px; margin: 14px 0 6px; overflow: hidden;
+    border: 1px solid #b0b0b0; border-radius: 3px; background: linear-gradient(#e9e9e9, #f6f6f6);
+    box-shadow: inset 0 1px 2px rgba(0,0,0,.12);
+  }
+  .bar .fill {
+    position: absolute; inset: 0 auto 0 0; width: 0; border-right: 1px solid #0d8a24;
+    background: linear-gradient(#a6f2b3 0, #43d85f 50%, #08b32b 50%, #3fdc5d 100%);
+    transition: width .15s linear;
+  }
+  .bar .fill::after {
+    content: ''; position: absolute; top: 0; bottom: 0; width: 60px; right: 0;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,.65), transparent);
+    animation: sheen 1.6s linear infinite;
+  }
+  @keyframes sheen { from { transform: translateX(-120px); } to { transform: translateX(60px); } }
+  .bar.indeterminate .fill { width: 28%; animation: slide 1.5s ease-in-out infinite alternate; }
+  @keyframes slide { from { left: 0; } to { left: 72%; } }
+  .small { color: #555; font-size: 12px; }
+  .notes {
+    margin: 10px 0 0; padding: 10px 12px; max-height: 180px; overflow: auto; white-space: pre-wrap;
+    background: #fff; border: 1px solid #c9d6e8; border-radius: 3px; user-select: text;
+  }
+
+  /* Settings */
+  fieldset { border: 0; padding: 0; margin: 0 0 18px; }
+  legend { font-size: 14px; color: #1e3a6e; padding: 0; margin-bottom: 8px; }
+  .opt { display: flex; gap: 8px; align-items: flex-start; margin: 7px 0; cursor: pointer; }
+  .opt input { margin: 2px 0 0; }
+  .field {
+    width: 100%; max-width: 560px; height: 24px; padding: 2px 6px; font: 12px "Segoe UI", Tahoma, sans-serif;
+    border: 1px solid #abadb3; border-top-color: #8e8f8f; border-radius: 2px; background: #fff; user-select: text;
+  }
+  .field:focus { border-color: #3399ff; outline: none; box-shadow: 0 0 3px rgba(51,153,255,.6); }
+
+  /* History table */
+  table.grid { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #c9d6e8; }
+  table.grid th {
+    text-align: left; font-weight: normal; padding: 5px 10px; color: #333;
+    background: linear-gradient(#fff, #eef3fa); border-bottom: 1px solid #d3deed; border-right: 1px solid #e1e8f3;
+  }
+  table.grid td { padding: 5px 10px; border-bottom: 1px solid #eef2f8; }
+  table.grid tr:hover td { background: #eaf4fd; }
+  .ok { color: #137a1f; } .bad { color: #b3261e; }
+  .toast { color: #137a1f; margin-left: 6px; }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+  @media (max-width: 720px) { .side { display: none; } .panel { flex-direction: column; } }
+
+  .beta { display: inline-block; margin-left: 8px; padding: 1px 8px; font-size: 11px; color: #8a5a00; background: linear-gradient(#fff3cf, #ffe29a); border: 1px solid #e0b24a; border-radius: 9px; vertical-align: middle; }
+  .warn { margin: 0 0 16px; padding: 10px 14px; border: 1px solid #e6c46c; border-radius: 4px; background: linear-gradient(#fffbea, #fff4cc); line-height: 1.5; }
+  .ext { display: flex; gap: 14px; padding: 12px 14px; border: 1px solid #c9d6e8; border-radius: 4px; background: linear-gradient(#fff, #f6f9fd); margin: 0 0 10px; }
+  .ext .ico { width: 40px; height: 40px; flex: none; border-radius: 8px; display: grid; place-items: center; color: #fff; font-size: 18px; background: linear-gradient(#6aa9ee, #2f6fc4); border: 1px solid #2a5fa8; }
+  .ext.off { opacity: .65; }
+  .ext .info { flex: 1; min-width: 0; }
+  .ext .name { font-size: 14px; color: #1e3a6e; }
+  .ext .meta { color: #666; font-size: 11px; margin: 2px 0 4px; }
+  .ext .desc { color: #333; line-height: 1.4; margin-bottom: 6px; }
+  .ext .errmsg { color: #b3261e; margin-bottom: 6px; }
+  .ext .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .ext .row .btn { padding: 1px 12px; }
+  .empty { padding: 22px; text-align: center; color: #555; border: 1px dashed #b9c9de; border-radius: 4px; background: #fafcff; }
+</style>
+</head>
+<body>
+  <div class="navbar">
+    <div class="crumbs"><img src="assets/update-manager.png" alt=""><span>Omcomium</span><span class="sep">&#9654;</span><span class="cur">Extensions</span></div>
+  </div>
+  <div class="layout">
+    <main class="main" id="main"><div>
+      <h1>Extensions <span class="beta">beta</span></h1>
+      <p class="lead">Add small features made for Chrome. Extensions work in normal windows only, never in Incognito.</p>
+      <div class="warn"><b>Experimental.</b> Omcomium supports only part of Chrome's extension system. Extensions that add content to pages or run in the background often work. Ad blockers built on declarativeNetRequest, toolbar popups, and the Chrome Web Store do not work yet. Only add extensions you trust, since they can read the pages you visit.</div>
+      <div class="actions" style="margin:0 0 16px"><button class="btn primary" id="add">Load unpacked extension…</button><span class="small" id="msg"></span></div>
+      <div id="list"></div>
+      <p class="small" style="margin-top:18px">To get an extension's folder, unzip its download so that the folder contains a file named <code>manifest.json</code>, then choose that folder above.</p>
+    </div></main>
+  </div>
+<script>
+const api = window.omcomiumExtensions;
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $list = document.getElementById('list'), $msg = document.getElementById('msg');
+function say(t, bad) { $msg.textContent = t || ''; $msg.style.color = bad ? '#b3261e' : '#137a1f'; }
+
+async function render() {
+  const items = await api.list();
+  if (!items.length) { $list.innerHTML = '<div class="empty">No extensions yet. Press <b>Load unpacked extension…</b> to add one.</div>'; return; }
+  $list.innerHTML = items.map(x => `
+    <div class="ext${x.enabled ? '' : ' off'}">
+      <div class="ico">${esc((x.name || '?').trim().charAt(0).toUpperCase())}</div>
+      <div class="info">
+        <div class="name">${esc(x.name)}</div>
+        <div class="meta">Version ${esc(x.version)}${x.mv ? ' · Manifest V' + esc(x.mv) : ''} · ${x.running ? 'Running' : x.enabled ? 'Not running' : 'Turned off'}</div>
+        ${x.description ? `<div class="desc">${esc(x.description)}</div>` : ''}
+        ${x.error ? `<div class="errmsg">${esc(x.error)}</div>` : ''}
+        ${x.broken ? '<div class="errmsg">The extension files are damaged or missing.</div>' : ''}
+        <div class="row">
+          <button class="btn" data-a="toggle" data-k="${esc(x.key)}">${x.enabled ? 'Turn off' : 'Turn on'}</button>
+          ${x.running && x.options ? `<button class="btn" data-a="options" data-k="${esc(x.key)}">Options</button>` : ''}
+          ${x.running && x.popup ? `<button class="btn" data-a="popup" data-k="${esc(x.key)}">Open popup in a tab</button>` : ''}
+          <button class="btn" data-a="remove" data-k="${esc(x.key)}">Remove</button>
+        </div>
+      </div>
+    </div>`).join('');
+  $list.querySelectorAll('button[data-a]').forEach(b => b.onclick = async () => {
+    const k = b.dataset.k, a = b.dataset.a;
+    if (a === 'remove' && !confirm('Remove this extension?')) return;
+    let r = { ok: true };
+    if (a === 'toggle') r = await api.toggle(k);
+    else if (a === 'remove') r = await api.remove(k);
+    else r = await api.open(k, a);
+    say(r.ok ? '' : (r.message || 'That did not work.'), !r.ok);
+    render();
+  });
+}
+document.getElementById('add').onclick = async () => {
+  say('');
+  const r = await api.add();
+  if (r.cancelled) return;
+  say(r.ok ? 'Extension added.' : r.message, !r.ok);
+  render();
+};
+render();
+</script>
+</body>
+</html>

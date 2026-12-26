@@ -56,7 +56,7 @@ const ZOOM_STEPS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.
 let zoomByHost = readJson(zoomFile, {});
 
 // Our own pages (new tab, certificate warning) live under src/chrome.
-function isInternalUrl(u) { return !u || /\/chrome\/(newtab|cert-error|net-error|updates)\.html/i.test(u) || u.startsWith('devtools:'); }
+function isInternalUrl(u) { return !u || /\/chrome\/(newtab|cert-error|net-error|updates|extensions)\.html/i.test(u) || u.startsWith('devtools:'); }
 function hostKey(url) {
   try { const u = new URL(url); return (u.protocol === 'http:' || u.protocol === 'https:') ? u.hostname : null; }
   catch { return null; }
@@ -696,7 +696,9 @@ function createTab(ctx, url = 'omcomium://newtab') {
 }
 
 function loadUrlIntoView(view, url, ctx) {
-  if (url === 'omcomium://updates') {
+  if (url === 'omcomium://extensions') {
+    view.webContents.loadFile(path.join(__dirname, 'chrome', 'extensions.html'));
+  } else if (url === 'omcomium://updates') {
     view.webContents.loadFile(path.join(__dirname, 'chrome', 'updates.html'));
   } else if (url === 'omcomium://newtab' || !url) {
     view.webContents.loadFile(path.join(__dirname, 'chrome', 'newtab.html'), ctx?.incognito ? { search: 'incognito=1' } : undefined);
@@ -856,6 +858,15 @@ if (!gotSingleInstanceLock) {
 
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
+  // Extensions (beta): normal windows only, never Incognito.
+  const extensionsModule = require('./extensions');
+  extensionsModule.register({
+    openInTab: (sender, url) => {
+      const ctx = allContexts().find(c => c.webContentsIdToTab.has(sender.id)) || mainCtx;
+      createTabAndSwitch(ctx, url);
+    }
+  });
+  extensionsModule.init({ userDataPath }).catch((e) => console.error('Extensions failed to start', e));
   mainCtx = new Ctx(false);
   createBrowserWindow(mainCtx);
   setupDownloadManagerFor(session.defaultSession);

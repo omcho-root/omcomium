@@ -265,3 +265,12 @@ The default update source is the GitHub repository `omcho-root/omcomium`. To pub
 2. Run `.\scripts\release.ps1 "What changed"` (needs the GitHub CLI: `gh auth login` once).
 
 Or build with `npm run build` and attach the `Setup` `.exe` to a new GitHub Release yourself.
+
+## Extensions (beta)
+
+Open **Settings → Extensions (beta)** (or type `omcomium://extensions`). Choose **Load unpacked
+extension…** and pick a folder that contains a `manifest.json`. Extensions are copied into
+Omcomium's data folder, run only in normal windows (never Incognito), and can be turned off or
+removed on the same page. Electron supports only part of Chrome's extension APIs: content-script
+and background-script extensions often work; declarativeNetRequest blockers, toolbar popups and
+the Chrome Web Store do not.

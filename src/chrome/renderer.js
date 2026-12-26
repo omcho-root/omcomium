@@ -766,6 +766,10 @@ function renderSettingsPanel() {
     <div class="settings-section">
       <div class="settings-status${updateVersion ? ' has-update' : ''}">${updateVersion ? 'Version ' + escapeHtml(updateVersion) + ' is available.' : 'Check for new versions of Omcomium.'}</div>
       <button class="settings-btn" id="open-updates-btn">Update Manager</button>
+    </div>
+    <div class="settings-section">
+      <div class="settings-status">${IS_INCOGNITO ? 'Extensions are off in Incognito windows.' : 'Add Chrome extensions (experimental).'}</div>
+      <button class="settings-btn" id="open-extensions-btn">Extensions (beta)</button>
     </div>`;
   panel.querySelectorAll('.engine-chip').forEach(chip => {
     chip.onclick = () => window.browserAPI.setSearchEngine(chip.dataset.engine);
@@ -794,6 +798,8 @@ function renderSettingsPanel() {
   }
   const updatesBtn = document.getElementById('open-updates-btn');
   if (updatesBtn) updatesBtn.onclick = () => { hidePanel(); newTab('omcomium://updates'); };
+  const extBtn = document.getElementById('open-extensions-btn');
+  if (extBtn) extBtn.onclick = () => { hidePanel(); newTab('omcomium://extensions'); };
   const incognitoBtn = document.getElementById('open-incognito-btn');
   if (incognitoBtn) {
     incognitoBtn.onclick = () => window.browserAPI.openIncognitoWindow();
@@ -841,7 +847,7 @@ document.addEventListener('click', (e) => {
 // IPC listeners
 window.browserAPI.onNavState(({ tabId, url, canGoBack, canGoForward, loading }) => {
   if (tabId !== activeTabId) return;
-  const isInternalNewTab = !url || url.endsWith('chrome/newtab.html') || url.endsWith('chrome/updates.html') || url.startsWith('omcomium://');
+  const isInternalNewTab = !url || url.endsWith('chrome/newtab.html') || url.endsWith('chrome/updates.html') || url.endsWith('chrome/extensions.html') || url.startsWith('omcomium://');
   if (document.activeElement !== urlInput) {
     urlInput.value = isInternalNewTab ? '' : url;
   }
