@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Can't reach this page</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    color: #eef1fa;
+    font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+    display: flex; align-items: center; justify-content: center; padding: 24px;
+    background:
+      radial-gradient(55% 60% at 14% 6%, rgba(111, 168, 255, 0.22), transparent 70%),
+      radial-gradient(50% 65% at 90% 12%, rgba(138, 92, 255, 0.2), transparent 70%),
+      #080b14;
+  }
+  .card {
+    max-width: 580px; width: 100%; padding: 36px 38px 32px; border-radius: 28px;
+    background: rgba(20, 22, 38, 0.62);
+    backdrop-filter: blur(30px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.1), 0 30px 80px -20px rgba(0,0,0,0.75);
+  }
+  .icon { width: 52px; height: 52px; margin-bottom: 20px; color: #8e96ad; }
+  h1 { font-size: 26px; font-weight: 650; letter-spacing: -0.02em; margin: 0 0 14px; color: #fff; }
+  p { font-size: 14.5px; line-height: 1.65; color: #b4bbd0; margin: 0 0 12px; }
+  .host { font-weight: 600; color: #fff; }
+  ul { color: #b4bbd0; font-size: 14px; line-height: 1.7; padding-left: 20px; margin: 0 0 12px; }
+  .error-code {
+    display: inline-block; font-family: "Cascadia Mono", Consolas, monospace; font-size: 12px;
+    color: #8e96ad; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 999px; padding: 4px 12px; margin: 10px 0 26px;
+  }
+  .actions { display: flex; gap: 14px; align-items: center; }
+  button { font-family: inherit; font-size: 14px; cursor: pointer; }
+  .btn-primary {
+    background: linear-gradient(135deg, #6fa8ff, #9d7dff); color: #0a1022; border: none;
+    border-radius: 999px; padding: 12px 26px; font-weight: 650;
+    box-shadow: 0 10px 28px -8px rgba(111, 168, 255, 0.7);
+  }
+  .btn-primary:hover { filter: brightness(1.1); }
+  .btn-link { background: none; border: none; color: #6fa8ff; padding: 8px 10px; border-radius: 999px; }
+  .btn-link:hover { background: rgba(111, 168, 255, 0.14); }
+  :focus-visible { outline: 2px solid #6fa8ff; outline-offset: 3px; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/><path d="M4 4l16 16" stroke="#ff5a6e"/>
+    </svg>
+    <h1 id="title">This site can't be reached</h1>
+    <p id="text"></p>
+    <ul id="tips"></ul>
+    <p class="error-code" id="error-code"></p>
+    <div class="actions">
+      <button class="btn-primary" id="retry-btn">Reload</button>
+      <button class="btn-link" id="back-btn">Go back</button>
+    </div>
+  </div>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const host = params.get('host') || 'this site';
+    const err = params.get('error') || 'ERR_FAILED';
+    const tabId = params.get('tabId');
+    const $ = (id) => document.getElementById(id);
+    const set = (title, text, tips) => {
+      $('title').textContent = title;
+      $('text').innerHTML = text.replace('{host}', '<span class="host"></span>');
+      const h = $('text').querySelector('.host'); if (h) h.textContent = host;
+      $('tips').innerHTML = '';
+      for (const t of tips || []) { const li = document.createElement('li'); li.textContent = t; $('tips').appendChild(li); }
+    };
+    const map = {
+      ERR_NAME_NOT_RESOLVED: ["This site can't be reached", "The server IP address of {host} could not be found.",
+        ['Check the address for typing mistakes', 'Check your internet connection', 'The site may no longer exist']],
+      ERR_INTERNET_DISCONNECTED: ["You're offline", "Omcomium can't reach the internet.",
+        ['Check your network cables, modem and router', 'Reconnect to Wi-Fi']],
+      ERR_CONNECTION_REFUSED: ["This site can't be reached", "{host} refused to connect.",
+        ['Check the address', 'Check your firewall or antivirus settings']],
+      ERR_CONNECTION_TIMED_OUT: ["This site can't be reached", "{host} took too long to respond.",
+        ['Check your connection', 'Try again in a few minutes']],
+      ERR_CONNECTION_RESET: ["The connection was reset", "The connection to {host} was interrupted while the page was loading.", ['Try reloading the page']],
+      ERR_TOO_MANY_REDIRECTS: ["This page isn't working", "{host} redirected you too many times.", ['Try clearing cookies for this site']],
+      ERR_ADDRESS_UNREACHABLE: ["This site can't be reached", "The address for {host} can't be reached from your network.", ['Check your connection or VPN']],
+      ERR_PROXY_CONNECTION_FAILED: ["Proxy server problem", "Omcomium couldn't connect through your proxy.", ['Check your proxy settings']]
+    };
+    const m = map[err] || ["This page can't be loaded", "Something went wrong while opening {host}.", ['Try reloading the page']];
+    set(m[0], m[1], m[2]);
+    document.title = m[0];
+    $('error-code').textContent = 'net::' + err;
+    $('retry-btn').onclick = () => window.omcomiumNetError && window.omcomiumNetError.retry(tabId);
+    $('back-btn').onclick = () => window.omcomiumNetError ? window.omcomiumNetError.goBack(tabId) : history.back();
+  </script>
+</body>
+</html>

@@ -1,0 +1,98 @@
+// A curated list of well-known ad-serving, ad-bidding, and analytics-only
+// tracker domains. This is deliberately domain-level blocking, not a full
+// EasyList-syntax filter engine (no cosmetic filters, no path-level rules,
+// no regex patterns) — it's a smaller, honest version of what a full
+// adblocker does: block network requests to infrastructure that exists
+// purely to serve ads or track behavior, nothing else.
+//
+// Kept conservative on purpose: domains that also host real user-facing
+// functionality (social login SDKs, embeds, tag-manager containers used by
+// some sites for non-ad scripts) are left out to avoid breaking sites in
+// ways that are hard to diagnose. Ask if you want a more aggressive list.
+module.exports = [
+  // Ad networks / ad serving
+  'doubleclick.net',
+  'googlesyndication.com',
+  'googleadservices.com',
+  'adservice.google.com',
+  'adservice.google.de',
+  'adservice.google.co.uk',
+  'googletagservices.com',
+  'adnxs.com',
+  'adsystem.com',
+  'advertising.com',
+  'taboola.com',
+  'outbrain.com',
+  'criteo.com',
+  'criteo.net',
+  'rubiconproject.com',
+  'pubmatic.com',
+  'openx.net',
+  'casalemedia.com',
+  'media.net',
+  'moatads.com',
+  'adroll.com',
+  'bidswitch.net',
+  'contextweb.com',
+  'smartadserver.com',
+  'yieldmo.com',
+  'indexexchange.com',
+  'sharethrough.com',
+  'teads.tv',
+  'mgid.com',
+  'revcontent.com',
+  'zergnet.com',
+  'adblade.com',
+  '33across.com',
+  'adthrive.com',
+  'adition.com',
+  'adform.net',
+  'adsafeprotected.com',
+  'serving-sys.com',
+  'turn.com',
+  'mathtag.com',
+  'simpli.fi',
+  'stickyadstv.com',
+  'springserve.com',
+  'undertone.com',
+  'vindicosuite.com',
+  'yldbt.com',
+  'zedo.com',
+  'adcolony.com',
+  'applovin.com',
+  'chartboost.com',
+  'inmobi.com',
+  'vungle.com',
+  'ads.linkedin.com',
+  'ads.twitter.com',
+  'ads.pinterest.com',
+  'static.ads-twitter.com',
+  'ads.yahoo.com',
+  'adserver.yahoo.com',
+  'adsrvr.org',
+
+  // Data brokers / bidding exchanges (backend infrastructure, no UI)
+  'demdex.net',
+  'everesttech.net',
+  'bluekai.com',
+  'krxd.net',
+  'agkn.com',
+  'rlcdn.com',
+  'tapad.com',
+  'doubleverify.com',
+
+  // Analytics-only trackers (no user-facing function)
+  'google-analytics.com',
+  'scorecardresearch.com',
+  'quantserve.com',
+  'quantcount.com',
+  'hotjar.com',
+  'mixpanel.com',
+  'segment.io',
+  'segment.com',
+  'amplitude.com',
+  'fullstory.com',
+  'mouseflow.com',
+  'crazyegg.com',
+  'mc.yandex.ru'
+];

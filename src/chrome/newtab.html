@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>New Tab</title>
+<link rel="icon" href="assets/logo.png">
+<style>
+  * { box-sizing: border-box; }
+  :root {
+    --ink: #080b14;
+    --aurora-a: rgba(64, 120, 255, 0.40);
+    --aurora-b: rgba(138, 92, 255, 0.30);
+    --aurora-c: rgba(32, 200, 190, 0.16);
+    --glass: rgba(255, 255, 255, 0.06);
+    --glass-hover: rgba(255, 255, 255, 0.11);
+    --panel-bg: rgb(17, 21, 37); /* near-opaque: animated parents isolate backdrop blur, so tiles would bleed through */
+    --edge: rgba(255, 255, 255, 0.12);
+    --text: #eef1fa;
+    --text-dim: #8e96ad;
+    --accent: #6fa8ff;
+    --accent-2: #9d7dff;
+    --accent-ink: #0a1022;
+    --danger: #ff6b7a;
+    --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+    --font: "Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  body.incognito {
+    --ink: #0b0814;
+    --aurora-a: rgba(150, 96, 255, 0.40);
+    --aurora-b: rgba(96, 64, 200, 0.32);
+    --aurora-c: rgba(220, 110, 255, 0.14);
+    --panel-bg: rgb(25, 17, 43);
+    --accent: #b895ff;
+    --accent-2: #8f7bff;
+  }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: var(--text);
+    font-family: var(--font);
+    position: relative;
+    overflow: hidden;
+    background: var(--ink);
+  }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  #search:focus-visible { outline: none; }
+
+  /* Aurora backdrop: three soft light sources and a vignette. */
+  .bg {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    background:
+      radial-gradient(55% 60% at 14% 8%, var(--aurora-a), transparent 70%),
+      radial-gradient(50% 65% at 88% 14%, var(--aurora-b), transparent 70%),
+      radial-gradient(70% 55% at 55% 112%, var(--aurora-c), transparent 70%),
+      radial-gradient(38% 34% at 50% 46%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 72%),
+      var(--ink);
+    animation: bg-in 0.9s ease both;
+  }
+  .bg::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(0,0,0,0.38));
+  }
+  @keyframes bg-in { from { opacity: 0; } to { opacity: 1; } }
+
+  /* Brand lockup, top-left */
+  .brand {
+    position: fixed;
+    top: 22px;
+    left: 26px;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    animation: rise 0.5s var(--ease) 0.05s both;
+  }
+  .logo-mark { width: 28px; height: 28px; object-fit: contain; }
+  .logo { font-size: 14px; font-weight: 600; letter-spacing: -0.01em; color: var(--text); opacity: 0.85; }
+
+  .content {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0 24px;
+  }
+
+  /* The clock is the page's one big gesture. */
+  .clock {
+    text-align: center;
+    margin-bottom: 34px;
+    animation: rise 0.6s var(--ease) 0.08s both;
+  }
+  .clock-time {
+    font-size: clamp(64px, 11vw, 112px);
+    font-weight: 200;
+    line-height: 1;
+    letter-spacing: -0.045em;
+    font-variant-numeric: tabular-nums;
+    background: linear-gradient(180deg, #ffffff 30%, color-mix(in srgb, var(--accent) 55%, #ffffff) 130%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .clock-date { margin-top: 10px; font-size: 15px; color: var(--text-dim); letter-spacing: 0.01em; }
+
+  .search-wrap {
+    position: relative;
+    z-index: 5;
+    width: 580px;
+    max-width: 100%;
+    animation: rise 0.6s var(--ease) 0.16s both;
+  }
+  .search-glyph {
+    position: absolute;
+    left: 20px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 20px; height: 20px;
+    color: var(--text-dim);
+    pointer-events: none;
+    transition: color 0.2s ease;
+  }
+  .search-wrap:focus-within .search-glyph { color: var(--accent); }
+  .search-box {
+    width: 100%;
+    height: 56px;
+    padding: 0 22px 0 52px;
+    border-radius: 999px;
+    border: 1px solid var(--edge);
+    background: var(--glass);
+    -webkit-backdrop-filter: blur(26px) saturate(160%);
+    backdrop-filter: blur(26px) saturate(160%);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.1), 0 14px 40px -14px rgba(0,0,0,0.6);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 16px;
+    outline: none;
+    transition: border-color 0.2s var(--ease), box-shadow 0.3s var(--ease), background-color 0.2s ease;
+  }
+  .search-box::placeholder { color: var(--text-dim); }
+  .search-box:hover { background: rgba(255,255,255,0.08); }
+  .search-box:focus {
+    background: rgba(255,255,255,0.09);
+    border-color: color-mix(in srgb, var(--accent) 65%, transparent);
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,0.12),
+      0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent),
+      0 0 44px -6px color-mix(in srgb, var(--accent) 55%, transparent),
+      0 14px 40px -14px rgba(0,0,0,0.6);
+  }
+
+  .search-suggestions {
+    position: absolute;
+    top: 64px;
+    left: 0;
+    right: 0;
+    background: var(--panel-bg);
+    -webkit-backdrop-filter: blur(30px) saturate(170%);
+    backdrop-filter: blur(30px) saturate(170%);
+    border: 1px solid var(--edge);
+    border-radius: 22px;
+    padding: 4px 8px 8px;
+    overflow: hidden;
+    display: none;
+    z-index: 20;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 24px 60px -14px rgba(0,0,0,0.7);
+    opacity: 0;
+    transform: translateY(-6px) scale(0.99);
+    transform-origin: top center;
+    transition: opacity 0.14s ease, transform 0.2s var(--ease);
+  }
+  .search-suggestions.show { display: block; opacity: 1; transform: none; }
+  .search-suggestions-header { display: flex; justify-content: flex-end; padding: 4px 4px 0; }
+  .search-suggestions-close {
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--text-dim);
+    font-size: 10px;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+  }
+  .search-suggestions-close:hover { background: var(--glass-hover); color: var(--text); }
+  .search-suggestions-close:active { transform: scale(0.9); }
+  .search-suggestion-item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 12px;
+    border-radius: 13px;
+    font-size: 14px;
+    color: var(--text);
+    cursor: pointer;
+    transition: background-color 0.1s ease;
+  }
+  .search-suggestion-item:hover, .search-suggestion-item.highlighted {
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+  }
+  .search-suggestion-icon { width: 18px; display: flex; justify-content: center; flex-shrink: 0; color: var(--text-dim); }
+  .search-suggestion-icon svg { width: 16px; height: 16px; }
+  .search-suggestion-item:hover .search-suggestion-icon,
+  .search-suggestion-item.highlighted .search-suggestion-icon { color: var(--accent); }
+  .search-suggestion-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  .search-suggestion-sub { color: var(--text-dim); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex-shrink: 1; min-width: 0; max-width: 40%; }
+
+  .shortcuts {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 14px 10px;
+    margin-top: 44px;
+    max-width: 640px;
+    animation: rise 0.6s var(--ease) 0.26s both;
+  }
+  .shortcut {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 9px;
+    cursor: pointer;
+    color: var(--text-dim);
+    font-size: 12px;
+    width: 84px;
+    position: relative;
+    transition: color 0.15s ease;
+  }
+  .shortcut:hover { color: var(--text); }
+  .shortcut-icon {
+    width: 56px;
+    height: 56px;
+    border-radius: 18px;
+    background: var(--glass);
+    border: 1px solid var(--edge);
+    -webkit-backdrop-filter: blur(20px) saturate(150%);
+    backdrop-filter: blur(20px) saturate(150%);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.1), 0 8px 22px -10px rgba(0,0,0,0.6);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--text);
+    overflow: hidden;
+    transition: background-color 0.2s ease, transform 0.25s var(--ease), box-shadow 0.25s var(--ease), border-color 0.2s ease;
+    position: relative;
+  }
+  .shortcut-icon img { width: 26px; height: 26px; object-fit: contain; }
+  .shortcut-name { max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .shortcut:hover .shortcut-icon {
+    background: var(--glass-hover);
+    transform: translateY(-3px);
+    border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 14px 28px -10px color-mix(in srgb, var(--accent) 50%, transparent);
+  }
+  .shortcut:active .shortcut-icon { transform: translateY(0) scale(0.95); }
+  .shortcut-remove {
+    position: absolute;
+    top: -5px;
+    right: 10px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: rgba(30, 34, 52, 0.95);
+    border: 1px solid var(--edge);
+    color: var(--text);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    font-size: 9px;
+    cursor: pointer;
+    transition: background-color 0.15s ease, transform 0.12s ease;
+    z-index: 2;
+  }
+  .shortcut:hover .shortcut-remove { display: flex; }
+  .shortcut-remove:hover { background: var(--danger); border-color: transparent; }
+  .shortcut-remove:active { transform: scale(0.9); }
+  .shortcut-add .shortcut-icon {
+    border: 1.5px dashed rgba(255,255,255,0.22);
+    background: transparent;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    font-size: 24px;
+    font-weight: 300;
+    color: var(--text-dim);
+  }
+  .shortcut-add:hover .shortcut-icon {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    box-shadow: none;
+  }
+
+  /* Add-site popover */
+  .add-popover {
+    position: absolute;
+    top: 74px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 236px;
+    background: var(--panel-bg);
+    -webkit-backdrop-filter: blur(30px) saturate(170%);
+    backdrop-filter: blur(30px) saturate(170%);
+    border: 1px solid var(--edge);
+    border-radius: 18px;
+    padding: 12px;
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 20px 50px -12px rgba(0,0,0,0.7);
+    z-index: 10;
+    cursor: default;
+  }
+  .add-popover.show { display: flex; animation: pop 0.2s var(--ease); }
+  @keyframes pop { from { opacity: 0; transform: translateX(-50%) translateY(-6px) scale(0.97); } to { opacity: 1; transform: translateX(-50%); } }
+  .add-popover input {
+    background: rgba(8, 11, 20, 0.5);
+    border: 1px solid var(--edge);
+    border-radius: 11px;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 13px;
+    padding: 9px 11px;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.2s ease;
+  }
+  .add-popover input::placeholder { color: var(--text-dim); }
+  .add-popover input:focus {
+    border-color: color-mix(in srgb, var(--accent) 70%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+  }
+  .add-popover button {
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    color: var(--accent-ink);
+    border: none;
+    border-radius: 999px;
+    padding: 9px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 650;
+    cursor: pointer;
+    transition: filter 0.15s ease, transform 0.12s ease;
+  }
+  .add-popover button:hover { filter: brightness(1.1); }
+  .add-popover button:active { transform: scale(0.97); }
+
+  .incognito-banner {
+    display: none;
+    align-items: center;
+    gap: 14px;
+    max-width: 480px;
+    margin-bottom: 30px;
+    padding: 14px 18px;
+    border-radius: 18px;
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
+    animation: rise 0.5s var(--ease) both;
+  }
+  body.incognito .incognito-banner { display: flex; }
+  .incognito-banner-icon { flex-shrink: 0; color: var(--accent); display: flex; }
+  .incognito-banner-icon svg { width: 26px; height: 26px; }
+  .incognito-banner-text { font-size: 13px; color: var(--text-dim); line-height: 1.55; }
+  .incognito-banner-text strong { color: var(--text); display: block; margin-bottom: 2px; font-size: 14px; font-weight: 650; }
+
+  /* One load sequence: brand, clock, search, shortcuts. */
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="bg"></div>
+  <div class="brand">
+    <img class="logo-mark" src="assets/logo.png" alt="" />
+    <div class="logo">Omcomium</div>
+  </div>
+  <div class="content">
+    <div class="incognito-banner">
+      <span class="incognito-banner-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11h18M6 11l1.6-5.2A1.5 1.5 0 0 1 9 4.8h6a1.5 1.5 0 0 1 1.4 1L18 11"/><circle cx="8" cy="16.5" r="2.6"/><circle cx="16" cy="16.5" r="2.6"/><path d="M10.6 16h2.8"/></svg>
+      </span>
+      <span class="incognito-banner-text">
+        <strong>You've gone Incognito</strong>
+        Pages you view here won't be saved to your browsing history. Downloads and bookmarks are still saved normally.
+      </span>
+    </div>
+    <div class="clock">
+      <div class="clock-time" id="clock-time"></div>
+      <div class="clock-date" id="clock-date"></div>
+    </div>
+    <div class="search-wrap">
+      <svg class="search-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>
+      <input class="search-box" id="search" placeholder="Search the web" autocomplete="off" spellcheck="false" autofocus />
+      <div class="search-suggestions" id="search-suggestions"></div>
+    </div>
+    <div class="shortcuts" id="shortcuts"></div>
+  </div>
+  <script>
+
+    if (new URLSearchParams(location.search).get('incognito') === '1') {
+      document.body.classList.add('incognito');
+    }
+
+    const search = document.getElementById('search');
+    const suggestionsEl = document.getElementById('search-suggestions');
+
+    let suggestions = [];
+    let highlightedIndex = -1;
+    let allHistory = [];
+    let allBookmarks = [];
+
+    async function refreshSuggestSources() {
+      if (!window.omcomiumNewTab) return;
+      allHistory = await window.omcomiumNewTab.getHistory();
+      allBookmarks = await window.omcomiumNewTab.getBookmarks();
+    }
+    refreshSuggestSources();
+
+    function escapeHtml(s) {
+      return (s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function buildSuggestions(query) {
+      const q = query.trim().toLowerCase();
+      if (!q) return [];
+      const results = [];
+      const seen = new Set();
+
+      for (const b of allBookmarks) {
+        if (results.length >= 3) break;
+        if ((b.title && b.title.toLowerCase().includes(q)) || b.url.toLowerCase().includes(q)) {
+          if (!seen.has(b.url)) { results.push({ type: 'bookmark', title: b.title, url: b.url }); seen.add(b.url); }
+        }
+      }
+      for (const h of allHistory) {
+        if (results.length >= 6) break;
+        if ((h.title && h.title.toLowerCase().includes(q)) || h.url.toLowerCase().includes(q)) {
+          if (!seen.has(h.url)) { results.push({ type: 'history', title: h.title, url: h.url }); seen.add(h.url); }
+        }
+      }
+      const looksLikeUrl = /^https?:\/\//i.test(query) || /^[\w-]+(\.[\w-]+)+/.test(query);
+      if (looksLikeUrl) {
+        const target = /^https?:\/\//i.test(query) ? query : 'https://' + query;
+        results.unshift({ type: 'url', title: query, url: target });
+      }
+      results.push({ type: 'search', title: query, url: searchTemplate.replace('%s', () => encodeURIComponent(query)) });
+      return results.slice(0, 7);
+    }
+
+    function prettyLabel(item) {
+      // Google search result URLs are long and ugly raw — show the actual
+      // query instead, the way real browsers display search history.
+      try {
+        const u = new URL(item.url);
+        const q = u.searchParams.get('q');
+        const known = [['google.', 'Google'], ['duckduckgo.com', 'DuckDuckGo'], ['bing.com', 'Bing'], ['search.brave.com', 'Brave Search']]
+          .find(([host]) => u.hostname.includes(host));
+        if (known && q && (u.pathname === '/search' || u.pathname === '/')) {
+          return { title: `${q} — ${known[1]} Search`, sub: '' };
+        }
+      } catch {}
+      return { title: item.title || item.url, sub: item.url };
+    }
+
+    const ICONS = {
+      bookmark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-3.6L6 20V5a1 1 0 0 1 1-1z"/></svg>',
+      history: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
+      url: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.6 3.4 5.4 3.4 8.5s-1 5.9-3.4 8.5c-2.4-2.6-3.4-5.4-3.4-8.5s1-5.9 3.4-8.5z"/></svg>',
+      search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>'
+    };
+    function iconFor(type) {
+      return ICONS[type] || ICONS.search;
+    }
+
+    function renderSuggestions() {
+      if (suggestions.length === 0) {
+        suggestionsEl.classList.remove('show');
+        suggestionsEl.innerHTML = '';
+        return;
+      }
+      const itemsHtml = suggestions.map((s, i) => {
+        if (s.type === 'search') {
+          return `<div class="search-suggestion-item${i === highlightedIndex ? ' highlighted' : ''}" data-index="${i}">
+            <span class="search-suggestion-icon">${iconFor(s.type)}</span>
+            <span class="search-suggestion-text">${escapeHtml(`Search for "${s.title}"`)}</span>
+          </div>`;
+        }
+        const label = prettyLabel(s);
+        return `<div class="search-suggestion-item${i === highlightedIndex ? ' highlighted' : ''}" data-index="${i}">
+          <span class="search-suggestion-icon">${iconFor(s.type)}</span>
+          <span class="search-suggestion-text">${escapeHtml(label.title)}</span>
+          ${label.sub ? `<span class="search-suggestion-sub">${escapeHtml(label.sub)}</span>` : ''}
+        </div>`;
+      }).join('');
+      suggestionsEl.innerHTML = `<div class="search-suggestions-header"><span class="search-suggestions-close" id="search-suggestions-close" title="Close">✕</span></div>${itemsHtml}`;
+      document.getElementById('search-suggestions-close').onclick = (e) => {
+        e.stopPropagation();
+        closeSuggestions();
+      };
+      suggestionsEl.querySelectorAll('.search-suggestion-item').forEach(item => {
+        item.onclick = () => selectSuggestion(parseInt(item.dataset.index));
+      });
+      suggestionsEl.classList.add('show');
+    }
+
+    function selectSuggestion(index) {
+      const s = suggestions[index];
+      if (!s) return;
+      window.location.href = s.url;
+    }
+
+    function closeSuggestions() {
+      suggestions = [];
+      highlightedIndex = -1;
+      suggestionsEl.classList.remove('show');
+      suggestionsEl.innerHTML = '';
+    }
+
+    search.addEventListener('input', () => {
+      const val = search.value;
+      if (!val.trim()) { closeSuggestions(); return; }
+      suggestions = buildSuggestions(val);
+      highlightedIndex = -1;
+      renderSuggestions();
+    });
+
+    search.addEventListener('focus', () => {
+      refreshSuggestSources();
+      if (search.value.trim()) {
+        suggestions = buildSuggestions(search.value);
+        renderSuggestions();
+      }
+    });
+
+    search.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') {
+        if (suggestions.length === 0) return;
+        e.preventDefault();
+        highlightedIndex = Math.min(highlightedIndex + 1, suggestions.length - 1);
+        renderSuggestions();
+      } else if (e.key === 'ArrowUp') {
+        if (suggestions.length === 0) return;
+        e.preventDefault();
+        highlightedIndex = Math.max(highlightedIndex - 1, -1);
+        renderSuggestions();
+      } else if (e.key === 'Enter') {
+        if (highlightedIndex >= 0 && suggestions[highlightedIndex]) {
+          selectSuggestion(highlightedIndex);
+        } else if (search.value.trim()) {
+          window.location.href = searchTemplate.replace('%s', () => encodeURIComponent(search.value.trim()));
+        }
+      } else if (e.key === 'Escape') {
+        closeSuggestions();
+      }
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!suggestionsEl.contains(e.target) && e.target !== search) {
+        closeSuggestions();
+      }
+    });
+
+    // Search engine chosen in Settings (refreshed whenever the box is focused)
+    let searchTemplate = 'https://www.google.com/search?q=%s';
+    const refreshSearchTemplate = () => window.omcomiumNewTab.getSearchTemplate().then(v => { if (v) searchTemplate = v; }).catch(() => {});
+    refreshSearchTemplate();
+    search.addEventListener('focus', refreshSearchTemplate);
+
+    // Clock
+    const clockTime = document.getElementById('clock-time');
+    const clockDate = document.getElementById('clock-date');
+    function tickClock() {
+      const now = new Date();
+      clockTime.textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      clockDate.textContent = now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+    }
+    tickClock();
+    setInterval(tickClock, 15000);
+
+    const shortcutsEl = document.getElementById('shortcuts');
+
+    function faviconFor(url) {
+      try {
+        const domain = new URL(url).hostname;
+        return `https://www.google.com/s2/favicons?sz=64&domain=${domain}`;
+      } catch {
+        return '';
+      }
+    }
+
+    function renderShortcuts(items) {
+      shortcutsEl.innerHTML = '';
+      items.forEach(item => {
+        const el = document.createElement('div');
+        el.className = 'shortcut';
+        const initial = (item.name || item.url).charAt(0).toUpperCase();
+        el.innerHTML = `
+          <span class="shortcut-remove" title="Remove">✕</span>
+          <div class="shortcut-icon">
+            <img src="${faviconFor(item.url)}" onerror="this.style.display='none'; this.parentElement.textContent='${initial}'" />
+          </div>
+          <span class="shortcut-name">${item.name}</span>
+        `;
+        el.querySelector('.shortcut-icon').onclick = () => window.location.href = item.url;
+        el.querySelector('.shortcut-name').onclick = () => window.location.href = item.url;
+        el.querySelector('.shortcut-remove').onclick = async (e) => {
+          e.stopPropagation();
+          if (window.omcomiumNewTab) {
+            const updated = await window.omcomiumNewTab.removeShortcut(item.id);
+            renderShortcuts(updated);
+          }
+        };
+        shortcutsEl.appendChild(el);
+      });
+
+      // "+" add tile, always last
+      const addEl = document.createElement('div');
+      addEl.className = 'shortcut shortcut-add';
+      addEl.innerHTML = `
+        <div class="shortcut-icon">＋</div>
+        <span class="shortcut-name">Add site</span>
+        <div class="add-popover" id="add-popover">
+          <input id="add-name" placeholder="Name" autocomplete="off" />
+          <input id="add-url" placeholder="URL (e.g. example.com)" autocomplete="off" />
+          <button id="add-confirm">Add</button>
+        </div>
+      `;
+      addEl.querySelector('.shortcut-icon').onclick = (e) => {
+        e.stopPropagation();
+        document.getElementById('add-popover').classList.toggle('show');
+        document.getElementById('add-name').focus();
+      };
+      const nameInput = addEl.querySelector('#add-name');
+      const urlInput = addEl.querySelector('#add-url');
+      const confirmAdd = async () => {
+        if (!urlInput.value.trim()) return;
+        if (window.omcomiumNewTab) {
+          const updated = await window.omcomiumNewTab.addShortcut(nameInput.value.trim(), urlInput.value.trim());
+          renderShortcuts(updated);
+        }
+      };
+      addEl.querySelector('#add-confirm').onclick = (e) => { e.stopPropagation(); confirmAdd(); };
+      urlInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') confirmAdd(); });
+      nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') urlInput.focus(); });
+      [nameInput, urlInput].forEach(inp => inp.addEventListener('click', e => e.stopPropagation()));
+      shortcutsEl.appendChild(addEl);
+    }
+
+    document.addEventListener('click', () => {
+      const pop = document.getElementById('add-popover');
+      if (pop) pop.classList.remove('show');
+    });
+
+    // Fallback defaults in case the internal API isn't available for any reason
+    const FALLBACK_DEFAULTS = [
+      { id: 'default-google', name: 'Google', url: 'https://google.com' },
+      { id: 'default-youtube', name: 'YouTube', url: 'https://youtube.com' },
+      { id: 'default-github', name: 'GitHub', url: 'https://github.com' },
+      { id: 'default-wikipedia', name: 'Wikipedia', url: 'https://wikipedia.org' }
+    ];
+
+    if (window.omcomiumNewTab) {
+      window.omcomiumNewTab.getShortcuts().then(renderShortcuts);
+    } else {
+      renderShortcuts(FALLBACK_DEFAULTS);
+    }
+  </script>
+</body>
+</html>

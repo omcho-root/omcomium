@@ -1,0 +1,60 @@
+{
+  "name": "mini-browser",
+  "version": "1.0.0",
+  "description": "Omcomium Browser — a lightweight custom browser built with Electron",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win",
+    "build:portable": "electron-builder --win portable",
+    "build:linux": "electron-builder --linux"
+  },
+  "author": {
+    "name": "You",
+    "email": "you@example.com"
+  },
+  "homepage": "https://github.com/omcho-root/omcomium",
+  "repository": { "type": "git", "url": "https://github.com/omcho-root/omcomium.git" },
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "com.yourname.omcomiumbrowser",
+    "productName": "Omcomium Browser",
+    "protocols": [
+      {
+        "name": "Web URL",
+        "schemes": ["http", "https"]
+      }
+    ],
+    "fileAssociations": [
+      { "ext": "html", "name": "HTML Document", "role": "Viewer" },
+      { "ext": "htm", "name": "HTML Document", "role": "Viewer" },
+      { "ext": "pdf", "name": "PDF Document", "role": "Viewer" }
+    ],
+    "win": {
+      "target": [
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "linux": {
+      "target": ["AppImage", "deb"],
+      "icon": "build/icon.png",
+      "category": "Network",
+      "maintainer": "you@example.com"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ]
+  }
+}
