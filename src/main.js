@@ -14,6 +14,17 @@ process.on('uncaughtException', (err) => {
 });
 
 const userDataPath = app.getPath('userData');
+
+// Some Windows setups deny Chromium's default cache folders ("Unable to move
+// the cache: Access is denied"), which also breaks the GPU cache and makes
+// rendering stutter. Keep the HTTP cache in a folder we create ourselves and
+// skip the on-disk GPU shader cache (it only speeds up first start slightly).
+try {
+  const cacheDir = path.join(userDataPath, 'omcomium-cache');
+  require('fs').mkdirSync(cacheDir, { recursive: true });
+  app.commandLine.appendSwitch('disk-cache-dir', cacheDir);
+} catch {}
+app.commandLine.appendSwitch('disable-gpu-shader-disk-cache');
 const bookmarksFile = path.join(userDataPath, 'bookmarks.json');
 const historyFile = path.join(userDataPath, 'history.json');
 const shortcutsFile = path.join(userDataPath, 'shortcuts.json');
