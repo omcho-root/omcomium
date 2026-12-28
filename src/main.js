@@ -96,8 +96,70 @@ if (shortcuts === null) {
 // Intentionally in-memory only (never written to disk) — already resets on
 // every app restart, incognito or not.
 let downloads = [];
+const downloadItems = new Map(); // id -> Electron DownloadItem (only while in progress)
 function pushDownloadUpdate() {
-  for (const ctx of allContexts()) ctx.window?.webContents.send('downloads-updated', downloads);
+  for (const ctx of allContexts()) {
+    ctx.window?.webContents.send('downloads-updated', downloads);
+    if (ctx.popupVisible && ctx.popupView && !ctx.popupView.webContents.isDestroyed()) {
+      ctx.popupView.webContents.send('downloads-updated', downloads);
+    }
+  }
+}
+
+// ---- Download popup (like Chrome's bubble under the download button) ----
+// A small BrowserView laid over the top-right of the page. It is its own
+// view, so the page underneath keeps showing (unlike the side panels, which
+// hide the page view while open).
+const POPUP_W = 392;
+function popupBounds(ctx) {
+  const [w] = ctx.window.getContentSize();
+  const h = Math.max(96, Math.min(Math.round(ctx.popupHeight), 430));
+  return { x: Math.max(0, w - POPUP_W - 12), y: TOOLBAR_HEIGHT - 6, width: POPUP_W, height: h };
+}
+function ensurePopupView(ctx) {
+  if (ctx.popupView && !ctx.popupView.webContents.isDestroyed()) return ctx.popupView;
+  const v = new BrowserView({
+    webPreferences: { contextIsolation: true, nodeIntegration: false, preload: path.join(__dirname, 'preload-page.js') }
+  });
+  v.setBackgroundColor('#101728');
+  v.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  v.webContents.on('will-navigate', (e) => e.preventDefault());
+  v.webContents.loadFile(path.join(__dirname, 'chrome', 'download-popup.html'));
+  ctx.popupView = v;
+  return v;
+}
+function bumpPopupTimer(ctx, ms) {
+  clearTimeout(ctx.popupTimer);
+  if (ctx.popupHover) return;
+  ctx.popupTimer = setTimeout(() => hideDownloadPopup(ctx), ms);
+}
+function showDownloadPopup(ctx) {
+  if (!ctx || !ctx.window || ctx.window.isDestroyed() || ctx.htmlFullscreen) return;
+  const v = ensurePopupView(ctx);
+  if (ctx.popupVisible) { try { ctx.window.removeBrowserView(v); } catch {} }
+  ctx.window.addBrowserView(v); // added last = painted on top of the page
+  ctx.popupVisible = true;
+  v.setBounds(popupBounds(ctx));
+  bumpPopupTimer(ctx, 7000);
+}
+function hideDownloadPopup(ctx) {
+  clearTimeout(ctx.popupTimer);
+  ctx.popupHover = false;
+  if (ctx.popupVisible && ctx.window && !ctx.window.isDestroyed() && ctx.popupView) {
+    try { ctx.window.removeBrowserView(ctx.popupView); } catch {}
+  }
+  ctx.popupVisible = false;
+}
+// setBrowserView() (used when switching tabs) drops every other view, so the
+// popup has to be put back on top afterwards.
+function keepPopupOnTop(ctx) {
+  if (!ctx.popupVisible || !ctx.popupView || ctx.popupView.webContents.isDestroyed()) return;
+  try { ctx.window.removeBrowserView(ctx.popupView); } catch {}
+  ctx.window.addBrowserView(ctx.popupView);
+  ctx.popupView.setBounds(popupBounds(ctx));
+}
+function layoutPopup(ctx) {
+  if (ctx.popupVisible && ctx.popupView && !ctx.popupView.webContents.isDestroyed()) ctx.popupView.setBounds(popupBounds(ctx));
 }
 
 // ---- Ad / tracker blocking ----
@@ -148,7 +210,15 @@ function setupDownloadManagerFor(sess) {
       bytesPerSecond: 0
     };
     downloads.unshift(entry);
+    downloadItems.set(id, item);
     pushDownloadUpdate();
+    // Which window should show the popup? Never store this on `entry`:
+    // entries are sent over IPC and a window object can't be cloned.
+    const wc = item.getWebContents && item.getWebContents();
+    const dctx = (wc && allContexts().find(c => c.webContentsIdToTab.has(wc.id)))
+      || allContexts().find(c => c.window && !c.window.isDestroyed() && c.window.isFocused())
+      || mainCtx;
+    showDownloadPopup(dctx);
 
     let lastBytes = 0;
     let lastTime = Date.now();
@@ -172,7 +242,9 @@ function setupDownloadManagerFor(sess) {
       entry.state = state;
       entry.savePath = item.getSavePath();
       entry.bytesPerSecond = 0;
+      downloadItems.delete(id);
       pushDownloadUpdate();
+      if (dctx && dctx.popupVisible) bumpPopupTimer(dctx, 5000);
     });
   });
 }
@@ -196,6 +268,11 @@ class Ctx {
     this.viewHiddenForPanel = false;
     this.findBarVisible = false;
     this.htmlFullscreen = false; // true while a page (e.g. a video player) is in HTML5 fullscreen
+    this.popupView = null;      // Chrome-style download popup (a small overlay view)
+    this.popupVisible = false;
+    this.popupTimer = null;
+    this.popupHover = false;
+    this.popupHeight = 130;
     this.closedTabs = []; // URLs of recently closed tabs, newest last (for Ctrl+Shift+T)
     this.zoomByHost = {}; // incognito zoom levels live in memory only
   }
@@ -478,7 +555,7 @@ function createBrowserWindow(ctx) {
   // Open filling the whole screen. maximize() keeps the tab strip and the
   // window buttons; F11 switches to true full screen.
   win.once('ready-to-show', () => { win.maximize(); win.show(); });
-  win.on('resize', () => resizeActiveView(ctx));
+  win.on('resize', () => { resizeActiveView(ctx); layoutPopup(ctx); });
   // setFullScreen(true) is a request to the OS window manager, not an
   // instant change — resizing immediately after requesting it can grab
   // the window's still-old (non-fullscreen) dimensions. These events fire
@@ -487,6 +564,8 @@ function createBrowserWindow(ctx) {
   win.on('leave-full-screen', () => resizeActiveView(ctx));
 
   win.on('closed', () => {
+    clearTimeout(ctx.popupTimer);
+    try { if (ctx.popupView && !ctx.popupView.webContents.isDestroyed()) ctx.popupView.webContents.destroy(); } catch {}
     for (const view of ctx.views.values()) {
       try {
         // By the time a window finishes closing, Electron may have already
@@ -758,6 +837,7 @@ function switchTab(ctx, tabId) {
   ctx.viewHiddenForPanel = false;
   ctx.window.setBrowserView(view);
   resizeActiveView(ctx);
+  keepPopupOnTop(ctx);
   sendState(ctx);
   safeSend(ctx, 'blocked-count', { tabId, count: ctx.blockedCounts.get(tabId) || 0 });
   if (!view.webContents.isDestroyed()) sendZoom(ctx, tabId, view.webContents.getZoomFactor());
@@ -1042,6 +1122,30 @@ ipcMain.handle('stop-find-in-page', (e, tabId) => {
   ctxFromEvent(e)?.views.get(tabId)?.webContents.stopFindInPage('clearSelection');
 });
 ipcMain.handle('get-downloads', () => downloads);
+ipcMain.handle('cancel-download', (e, id) => { const it = downloadItems.get(id); if (it) it.cancel(); });
+const popupCtxFor = (e) => allContexts().find(c => c.popupView && !c.popupView.webContents.isDestroyed() && c.popupView.webContents.id === e.sender.id);
+ipcMain.handle('popup-size', (e, h) => {
+  const ctx = popupCtxFor(e); if (!ctx) return;
+  ctx.popupHeight = Number(h) || ctx.popupHeight;
+  layoutPopup(ctx);
+});
+ipcMain.handle('popup-hover', (e, hovering) => {
+  const ctx = popupCtxFor(e); if (!ctx) return;
+  ctx.popupHover = !!hovering;
+  if (hovering) clearTimeout(ctx.popupTimer); else bumpPopupTimer(ctx, 3000);
+});
+ipcMain.handle('popup-close', (e) => { const ctx = popupCtxFor(e); if (ctx) hideDownloadPopup(ctx); });
+ipcMain.handle('popup-show-all', (e) => {
+  const ctx = popupCtxFor(e); if (!ctx) return;
+  hideDownloadPopup(ctx);
+  safeSend(ctx, 'open-downloads-panel');
+});
+ipcMain.handle('hide-download-popup', (e) => { const ctx = ctxFromEvent(e); if (ctx && ctx.popupVisible) hideDownloadPopup(ctx); });
+ipcMain.handle('get-about', () => {
+  let pack = 0;
+  try { pack = Number(require('../package.json').omcomium.pack) || 0; } catch {}
+  return { version: app.getVersion(), pack, chrome: process.versions.chrome, electron: process.versions.electron, platform: process.platform };
+});
 ipcMain.handle('get-shortcuts', () => shortcuts);
 ipcMain.handle('add-shortcut', (e, { name, url }) => {
   let target = url.trim();

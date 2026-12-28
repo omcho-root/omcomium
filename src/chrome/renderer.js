@@ -986,3 +986,8 @@ function showUpdateBadge(v) {
 }
 window.browserAPI.getUpdateStatus().then(r => { if (r && r.available) showUpdateBadge(r.version); });
 window.browserAPI.onUpdateAvailable(({ version }) => showUpdateBadge(version));
+
+// ---- Download popup helpers ----
+// The popup is a separate overlay view; any click in the browser chrome dismisses it.
+document.addEventListener('pointerdown', () => window.browserAPI.hideDownloadPopup());
+window.browserAPI.onOpenDownloadsPanel(() => downloadsToggle.click());

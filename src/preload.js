@@ -42,6 +42,8 @@ contextBridge.exposeInMainWorld('browserAPI', {
   openIncognitoWindow: () => ipcRenderer.invoke('open-incognito-window'),
   setPanelOpen: (isOpen) => ipcRenderer.invoke('set-panel-open', isOpen),
 
+  hideDownloadPopup: () => ipcRenderer.invoke('hide-download-popup'),
+  onOpenDownloadsPanel: (cb) => ipcRenderer.on('open-downloads-panel', () => cb()),
   getDownloads: () => ipcRenderer.invoke('get-downloads'),
   openDownload: (id) => ipcRenderer.invoke('open-download', id),
   showDownloadInFolder: (id) => ipcRenderer.invoke('show-download-in-folder', id),

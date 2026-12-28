@@ -284,3 +284,8 @@ versions in between. To ship one, add `-Pack N`:
 
 This sets `"omcomium": { "pack": N }` in `package.json`, names the GitHub release
 "Omcomium Pack N (version)", and the Update Manager and About page show it.
+
+## Download popup and a secret
+
+- When a download starts, a Chrome-style popup appears under the toolbar with progress, **Open**, **Show in folder** and **Cancel**. It hides by itself after a few seconds (it stays while the mouse is over it); **Show all downloads** opens the full list.
+- On the new-tab page, click the **Omcomium** logo (top-left) for a terminal with the logo spinning in ASCII. Press Esc to close.

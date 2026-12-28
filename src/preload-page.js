@@ -11,7 +11,22 @@ if (location.protocol === 'file:' && location.pathname.endsWith('/newtab.html'))
     removeShortcut: (id) => ipcRenderer.invoke('remove-shortcut', id),
     getBookmarks: () => ipcRenderer.invoke('get-bookmarks'),
     getHistory: () => ipcRenderer.invoke('get-history'),
-    getSearchTemplate: () => ipcRenderer.invoke('get-search-template')
+    getSearchTemplate: () => ipcRenderer.invoke('get-search-template'),
+    getAbout: () => ipcRenderer.invoke('get-about')
+  });
+}
+
+if (location.protocol === 'file:' && location.pathname.endsWith('/download-popup.html')) {
+  contextBridge.exposeInMainWorld('omcomiumDownloads', {
+    list: () => ipcRenderer.invoke('get-downloads'),
+    onUpdate: (cb) => ipcRenderer.on('downloads-updated', (e, d) => cb(d)),
+    open: (id) => ipcRenderer.invoke('open-download', id),
+    showInFolder: (id) => ipcRenderer.invoke('show-download-in-folder', id),
+    cancel: (id) => ipcRenderer.invoke('cancel-download', id),
+    setSize: (h) => ipcRenderer.invoke('popup-size', h),
+    setHover: (b) => ipcRenderer.invoke('popup-hover', b),
+    close: () => ipcRenderer.invoke('popup-close'),
+    showAll: () => ipcRenderer.invoke('popup-show-all')
   });
 }
 
