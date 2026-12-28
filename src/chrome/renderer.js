@@ -1,4 +1,14 @@
 const tabsEl = document.getElementById('tabs');
+// Only tell the main process when the panel state really changes: each call
+// resizes the page view, and doing that on every keystroke makes it flash.
+const _setPanelOpen = window.browserAPI.setPanelOpen.bind(window.browserAPI);
+let _panelOpenSent = null;
+window.browserAPI.setPanelOpen = (open) => {
+  open = !!open;
+  if (_panelOpenSent === open) return Promise.resolve();
+  _panelOpenSent = open;
+  return _setPanelOpen(open);
+};
 const urlInput = document.getElementById('url-input');
 const backBtn = document.getElementById('back');
 const forwardBtn = document.getElementById('forward');
@@ -49,38 +59,87 @@ const MUTED_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 let dragState = null;      // set while a tab is being dragged
 let renderDeferred = false; // a render was requested mid-drag
 
+// The tab strip is updated in place (keyed by tab id) instead of being rebuilt.
+// Rebuilding made every tab replay its entrance animation on each title,
+// favicon or loading update, which looked like constant flicker.
+const tabEls = new Map();
+let lastScrolledTab = null;
+
+function faviconHtml(tab) {
+  return tab.favicon
+    ? `<img class="tab-favicon" src="${escapeHtml(tab.favicon)}" onerror="this.style.display='none'" />`
+    : `<span class="tab-favicon tab-favicon-fallback">${GLOBE_SVG}</span>`;
+}
+
+function buildTabEl(tab) {
+  const el = document.createElement('div');
+  el.className = 'tab enter';
+  el.dataset.id = tab.id;
+  el.innerHTML = `<span class="tab-icon-slot"></span><span class="tab-title"></span><span class="tab-close">✕</span>`;
+  el.addEventListener('animationend', (e) => { if (e.animationName === 'tab-in') el.classList.remove('enter'); });
+  el.addEventListener('pointerdown', (e) => onTabPointerDown(e, tab.id, el));
+  el.addEventListener('contextmenu', (e) => { e.preventDefault(); openTabMenu(tab.id); });
+  el.addEventListener('auxclick', (e) => { if (e.button === 1) { e.preventDefault(); closeTabAnimated(tab.id); } });
+  const closeEl = el.querySelector('.tab-close');
+  closeEl.addEventListener('pointerdown', (e) => e.stopPropagation());
+  closeEl.onclick = (e) => { e.stopPropagation(); closeTabAnimated(tab.id); };
+  return el;
+}
+
+function patchTabEl(el, tab) {
+  el.classList.toggle('active', tab.id === activeTabId);
+  el.classList.toggle('pinned', !!tab.pinned);
+  const title = tab.title || 'New Tab';
+  if (el._title !== title) {
+    el._title = title;
+    el.title = title;
+    el.querySelector('.tab-title').textContent = title;
+  }
+  const favKey = tab.favicon || '';
+  if (el._fav !== favKey) {
+    el._fav = favKey;
+    const tpl = document.createElement('template');
+    tpl.innerHTML = faviconHtml(tab);
+    el.firstElementChild.replaceWith(tpl.content.firstElementChild); // the icon is always the first child
+  }
+  const audioKey = (tab.audible ? 'a' : '') + (tab.muted ? 'm' : '');
+  if (el._audio !== audioKey) {
+    el._audio = audioKey;
+    const old = el.querySelector('.tab-audio');
+    if (old) old.remove();
+    if (audioKey) {
+      const a = document.createElement('span');
+      a.className = 'tab-audio' + (tab.muted ? ' muted' : '');
+      a.title = tab.muted ? 'Unmute site' : 'Mute site';
+      a.innerHTML = tab.muted ? MUTED_SVG : AUDIO_SVG;
+      a.addEventListener('pointerdown', (e) => e.stopPropagation());
+      a.onclick = (e) => { e.stopPropagation(); window.browserAPI.toggleTabMute(tab.id); };
+      el.insertBefore(a, el.querySelector('.tab-close'));
+    }
+  }
+}
+
 function renderTabs() {
   if (dragState) { renderDeferred = true; return; }
-  tabsEl.innerHTML = '';
+  const seen = new Set();
+  let prev = null;
   tabs.forEach(tab => {
-    const el = document.createElement('div');
-    el.className = 'tab' + (tab.id === activeTabId ? ' active' : '') + (tab.pinned ? ' pinned' : '');
-    el.dataset.id = tab.id;
-    el.title = tab.title || 'New Tab';
-    const iconHtml = tab.favicon
-      ? `<img class="tab-favicon" src="${escapeHtml(tab.favicon)}" onerror="this.style.display='none'" />`
-      : `<span class="tab-favicon tab-favicon-fallback">${GLOBE_SVG}</span>`;
-    const audioHtml = (tab.audible || tab.muted)
-      ? `<span class="tab-audio${tab.muted ? ' muted' : ''}" title="${tab.muted ? 'Unmute site' : 'Mute site'}">${tab.muted ? MUTED_SVG : AUDIO_SVG}</span>`
-      : '';
-    el.innerHTML = `${iconHtml}<span class="tab-title">${escapeHtml(tab.title || 'New Tab')}</span>${audioHtml}<span class="tab-close">✕</span>`;
-
-    el.addEventListener('pointerdown', (e) => onTabPointerDown(e, tab.id, el));
-    el.addEventListener('contextmenu', (e) => { e.preventDefault(); openTabMenu(tab.id); });
-    el.addEventListener('auxclick', (e) => { if (e.button === 1) { e.preventDefault(); closeTabAnimated(tab.id); } });
-
-    const closeEl = el.querySelector('.tab-close');
-    closeEl.addEventListener('pointerdown', (e) => e.stopPropagation());
-    closeEl.onclick = (e) => { e.stopPropagation(); closeTabAnimated(tab.id); };
-    const audioEl = el.querySelector('.tab-audio');
-    if (audioEl) {
-      audioEl.addEventListener('pointerdown', (e) => e.stopPropagation());
-      audioEl.onclick = (e) => { e.stopPropagation(); window.browserAPI.toggleTabMute(tab.id); };
-    }
-    tabsEl.appendChild(el);
+    let el = tabEls.get(tab.id);
+    if (!el) { el = buildTabEl(tab); tabEls.set(tab.id, el); }
+    patchTabEl(el, tab);
+    seen.add(tab.id);
+    const expected = prev ? prev.nextElementSibling : tabsEl.firstElementChild;
+    if (el !== expected) tabsEl.insertBefore(el, expected);
+    prev = el;
   });
-  const activeEl = tabsEl.querySelector('.tab.active');
-  if (activeEl && activeEl.scrollIntoView) activeEl.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  for (const [id, el] of Array.from(tabEls)) {
+    if (!seen.has(id)) { el.remove(); tabEls.delete(id); }
+  }
+  if (lastScrolledTab !== activeTabId) {
+    lastScrolledTab = activeTabId;
+    const activeEl = tabEls.get(activeTabId);
+    if (activeEl && activeEl.scrollIntoView) activeEl.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  }
 }
 
 function escapeHtml(s) {
@@ -457,6 +516,7 @@ function renderSuggestions() {
   if (suggestions.length === 0) {
     suggestionsEl.classList.remove('show');
     suggestionsEl.innerHTML = '';
+    suggestionsEl._html = '';
     window.browserAPI.setPanelOpen(isPanelOpen());
     return;
   }
@@ -474,14 +534,18 @@ function renderSuggestions() {
       ${label.sub ? `<span class="suggestion-sub">${escapeHtml(label.sub)}</span>` : ''}
     </div>`;
   }).join('');
-  suggestionsEl.innerHTML = `<div class="suggestions-header"><span class="suggestions-close" id="suggestions-close" title="Close">✕</span></div>${itemsHtml}`;
-  document.getElementById('suggestions-close').onclick = (e) => {
-    e.stopPropagation();
-    closeSuggestions();
-  };
-  suggestionsEl.querySelectorAll('.suggestion-item').forEach(item => {
-    item.onclick = () => selectSuggestion(parseInt(item.dataset.index));
-  });
+  const html = `<div class="suggestions-header"><span class="suggestions-close" id="suggestions-close" title="Close">✕</span></div>${itemsHtml}`;
+  if (suggestionsEl._html !== html) {
+    suggestionsEl._html = html;
+    suggestionsEl.innerHTML = html;
+    document.getElementById('suggestions-close').onclick = (e) => {
+      e.stopPropagation();
+      closeSuggestions();
+    };
+    suggestionsEl.querySelectorAll('.suggestion-item').forEach(item => {
+      item.onclick = () => selectSuggestion(parseInt(item.dataset.index));
+    });
+  }
   suggestionsEl.classList.add('show');
   // The tab content is a native BrowserView that paints above all DOM, so
   // it must be told to shrink to zero size while suggestions are visible,
@@ -503,6 +567,7 @@ function closeSuggestions() {
   highlightedIndex = -1;
   suggestionsEl.classList.remove('show');
   suggestionsEl.innerHTML = '';
+  suggestionsEl._html = '';
   window.browserAPI.setPanelOpen(isPanelOpen());
 }
 

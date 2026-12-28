@@ -321,12 +321,19 @@ function runPageAction(ctx, action) {
   }
 }
 
+function setBoundsIfChanged(view, b) {
+  const o = view._lastBounds;
+  if (o && o.x === b.x && o.y === b.y && o.width === b.width && o.height === b.height) return;
+  view._lastBounds = b;
+  view.setBounds(b);
+}
+
 function resizeActiveView(ctx) {
   if (!ctx || !ctx.activeTabId || !ctx.window || ctx.window.isDestroyed()) return;
   const view = ctx.views.get(ctx.activeTabId);
   if (!view) return;
   if (ctx.viewHiddenForPanel) {
-    view.setBounds({ x: 0, y: 0, width: 0, height: 0 });
+    setBoundsIfChanged(view, { x: 0, y: 0, width: 0, height: 0 });
     return;
   }
   const [w, h] = ctx.window.getContentSize();
@@ -334,11 +341,11 @@ function resizeActiveView(ctx) {
     // Cover the entire window — the BrowserView already paints above our
     // own chrome UI, so expanding it to full size is enough to hide the
     // toolbar/tabs without needing to touch that DOM at all.
-    view.setBounds({ x: 0, y: 0, width: w, height: h });
+    setBoundsIfChanged(view, { x: 0, y: 0, width: w, height: h });
     return;
   }
   const findOffset = ctx.findBarVisible ? FIND_BAR_HEIGHT : 0;
-  view.setBounds({ x: 0, y: TOOLBAR_HEIGHT + findOffset, width: w, height: h - TOOLBAR_HEIGHT - findOffset });
+  setBoundsIfChanged(view, { x: 0, y: TOOLBAR_HEIGHT + findOffset, width: w, height: h - TOOLBAR_HEIGHT - findOffset });
 }
 
 function sendState(ctx) {
@@ -496,6 +503,9 @@ function createTab(ctx, url = 'omcomium://newtab') {
       partition: ctx.incognito ? 'incognito' : undefined // no "persist:" prefix = in-memory only, wiped when the window closes
     }
   });
+  // Paint dark (not white) until the page's first frame, so new tabs and
+  // navigations don't flash white.
+  view.setBackgroundColor(ctx.incognito ? '#0b0814' : '#080b14');
   ctx.views.set(tabId, view);
   const webContentsId = view.webContents.id;
   view._omcomiumWebContentsId = webContentsId; // captured once, used for cleanup even after destruction
@@ -997,6 +1007,8 @@ ipcMain.handle('open-incognito-window', () => openIncognitoWindow());
 ipcMain.handle('set-panel-open', (e, isOpen) => {
   const ctx = ctxFromEvent(e);
   if (!ctx) return;
+  isOpen = !!isOpen;
+  if (ctx.viewHiddenForPanel === isOpen) return; // nothing changed: don't resize (it flashes)
   ctx.viewHiddenForPanel = isOpen;
   resizeActiveView(ctx);
 });

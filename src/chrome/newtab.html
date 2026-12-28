@@ -60,7 +60,6 @@
       radial-gradient(70% 55% at 55% 112%, var(--aurora-c), transparent 70%),
       radial-gradient(38% 34% at 50% 46%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 72%),
       var(--ink);
-    animation: bg-in 0.9s ease both;
   }
   .bg::after {
     content: '';
@@ -165,8 +164,6 @@
     left: 0;
     right: 0;
     background: var(--panel-bg);
-    -webkit-backdrop-filter: blur(30px) saturate(170%);
-    backdrop-filter: blur(30px) saturate(170%);
     border: 1px solid var(--edge);
     border-radius: 22px;
     padding: 4px 8px 8px;
@@ -239,8 +236,6 @@
     border-radius: 18px;
     background: var(--glass);
     border: 1px solid var(--edge);
-    -webkit-backdrop-filter: blur(20px) saturate(150%);
-    backdrop-filter: blur(20px) saturate(150%);
     box-shadow: inset 0 1px 0 rgba(255,255,255,0.1), 0 8px 22px -10px rgba(0,0,0,0.6);
     display: flex;
     align-items: center;
@@ -489,7 +484,7 @@
     function renderSuggestions() {
       if (suggestions.length === 0) {
         suggestionsEl.classList.remove('show');
-        suggestionsEl.innerHTML = '';
+        suggestionsEl.innerHTML = ''; suggestionsEl._html = '';
         return;
       }
       const itemsHtml = suggestions.map((s, i) => {
@@ -506,14 +501,18 @@
           ${label.sub ? `<span class="search-suggestion-sub">${escapeHtml(label.sub)}</span>` : ''}
         </div>`;
       }).join('');
-      suggestionsEl.innerHTML = `<div class="search-suggestions-header"><span class="search-suggestions-close" id="search-suggestions-close" title="Close">✕</span></div>${itemsHtml}`;
-      document.getElementById('search-suggestions-close').onclick = (e) => {
-        e.stopPropagation();
-        closeSuggestions();
-      };
-      suggestionsEl.querySelectorAll('.search-suggestion-item').forEach(item => {
-        item.onclick = () => selectSuggestion(parseInt(item.dataset.index));
-      });
+      const html = `<div class="search-suggestions-header"><span class="search-suggestions-close" id="search-suggestions-close" title="Close">✕</span></div>${itemsHtml}`;
+      if (suggestionsEl._html !== html) {
+        suggestionsEl._html = html;
+        suggestionsEl.innerHTML = html;
+        document.getElementById('search-suggestions-close').onclick = (e) => {
+          e.stopPropagation();
+          closeSuggestions();
+        };
+        suggestionsEl.querySelectorAll('.search-suggestion-item').forEach(item => {
+          item.onclick = () => selectSuggestion(parseInt(item.dataset.index));
+        });
+      }
       suggestionsEl.classList.add('show');
     }
 
@@ -527,7 +526,7 @@
       suggestions = [];
       highlightedIndex = -1;
       suggestionsEl.classList.remove('show');
-      suggestionsEl.innerHTML = '';
+      suggestionsEl.innerHTML = ''; suggestionsEl._html = '';
     }
 
     search.addEventListener('input', () => {
