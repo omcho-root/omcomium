@@ -912,7 +912,9 @@ document.addEventListener('click', (e) => {
 // IPC listeners
 window.browserAPI.onNavState(({ tabId, url, canGoBack, canGoForward, loading }) => {
   if (tabId !== activeTabId) return;
-  const isInternalNewTab = !url || url.endsWith('chrome/newtab.html') || url.endsWith('chrome/updates.html') || url.endsWith('chrome/extensions.html') || url.startsWith('omcomium://');
+  // The Incognito new-tab page is loaded as newtab.html?incognito=1, so look at the path only.
+  const pathOnly = (url || '').split(/[?#]/)[0];
+  const isInternalNewTab = !url || /\/chrome\/(newtab|updates|extensions|download-popup)\.html$/i.test(pathOnly) || url.startsWith('omcomium://');
   if (document.activeElement !== urlInput) {
     urlInput.value = isInternalNewTab ? '' : url;
   }
@@ -921,7 +923,7 @@ window.browserAPI.onNavState(({ tabId, url, canGoBack, canGoForward, loading }) 
   isLoading = loading;
   reloadBtn.textContent = loading ? '✕' : '⟳';
   reloadBtn.title = loading ? 'Stop' : 'Reload';
-  updateBookmarkStar(url);
+  updateBookmarkStar(isInternalNewTab ? '' : url);
   if (!loading) refreshSuggestSources();
 });
 
