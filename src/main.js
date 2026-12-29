@@ -397,7 +397,8 @@ function runPageAction(ctx, action) {
   const wc = view.webContents;
   const url = wc.getURL();
   if (action === 'devtools') {
-    if (wc.isDevToolsOpened()) wc.closeDevTools(); else wc.openDevTools({ mode: 'detach' });
+    if (view._dtView) { try { wc.closeDevTools(); } catch {} closeDevToolsLeft(ctx, view); }
+    else openDevToolsLeft(ctx, view);
   } else if (action === 'print') {
     wc.print({ printBackground: true });
   } else if (action === 'save' && !isInternalUrl(url)) {
@@ -416,12 +417,55 @@ function setBoundsIfChanged(view, b) {
   view.setBounds(b);
 }
 
+// ---- Developer tools docked on the LEFT ----
+// Electron can't dock DevTools to the left of a BrowserView by itself, so the
+// DevTools are rendered into a second view that sits beside the page.
+const DEVTOOLS_MIN_W = 340;
+function applyBounds(view, b) {
+  const dt = view._dtView;
+  const live = dt && !dt.webContents.isDestroyed();
+  if (live && b.width > 0) {
+    const dtW = Math.max(160, Math.min(b.width - 200, Math.max(DEVTOOLS_MIN_W, Math.round(b.width * 0.42))));
+    setBoundsIfChanged(dt, { x: b.x, y: b.y, width: dtW, height: b.height });
+    setBoundsIfChanged(view, { x: b.x + dtW, y: b.y, width: b.width - dtW, height: b.height });
+  } else {
+    if (live) setBoundsIfChanged(dt, { x: 0, y: 0, width: 0, height: 0 });
+    setBoundsIfChanged(view, b);
+  }
+}
+function closeDevToolsLeft(ctx, view) {
+  const dt = view._dtView;
+  if (!dt) return;
+  view._dtView = null;
+  if (ctx.window && !ctx.window.isDestroyed()) { try { ctx.window.removeBrowserView(dt); } catch {} }
+  if (!dt.webContents.isDestroyed()) dt.webContents.destroy();
+  resizeActiveView(ctx);
+}
+function openDevToolsLeft(ctx, view, inspectAt) {
+  const wc = view.webContents;
+  if (wc.isDestroyed() || !ctx.window || ctx.window.isDestroyed()) return;
+  if (!view._dtView) {
+    const dt = new BrowserView({ webPreferences: { contextIsolation: true } });
+    dt.setBackgroundColor('#1f1f23');
+    view._dtView = dt;
+    wc.setDevToolsWebContents(dt.webContents);
+    wc.once('devtools-closed', () => closeDevToolsLeft(ctx, view));
+    wc.openDevTools({ mode: 'detach' });
+    if (ctx.views.get(ctx.activeTabId) === view) {
+      ctx.window.addBrowserView(dt);
+      resizeActiveView(ctx);
+      keepPopupOnTop(ctx);
+    }
+  }
+  if (inspectAt) wc.inspectElement(inspectAt.x, inspectAt.y);
+}
+
 function resizeActiveView(ctx) {
   if (!ctx || !ctx.activeTabId || !ctx.window || ctx.window.isDestroyed()) return;
   const view = ctx.views.get(ctx.activeTabId);
   if (!view) return;
   if (ctx.viewHiddenForPanel) {
-    setBoundsIfChanged(view, { x: 0, y: 0, width: 0, height: 0 });
+    applyBounds(view, { x: 0, y: 0, width: 0, height: 0 });
     return;
   }
   const [w, h] = ctx.window.getContentSize();
@@ -429,11 +473,12 @@ function resizeActiveView(ctx) {
     // Cover the entire window — the BrowserView already paints above our
     // own chrome UI, so expanding it to full size is enough to hide the
     // toolbar/tabs without needing to touch that DOM at all.
+    applyBounds(view, { x: 0, y: 0, width: 0, height: 0 }); // hide DevTools while a video is fullscreen
     setBoundsIfChanged(view, { x: 0, y: 0, width: w, height: h });
     return;
   }
   const findOffset = ctx.findBarVisible ? FIND_BAR_HEIGHT : 0;
-  setBoundsIfChanged(view, { x: 0, y: TOOLBAR_HEIGHT + findOffset, width: w, height: h - TOOLBAR_HEIGHT - findOffset });
+  applyBounds(view, { x: 0, y: TOOLBAR_HEIGHT + findOffset, width: w, height: h - TOOLBAR_HEIGHT - findOffset });
 }
 
 function sendState(ctx) {
@@ -565,6 +610,7 @@ function createBrowserWindow(ctx) {
 
   win.on('closed', () => {
     clearTimeout(ctx.popupTimer);
+    for (const v of ctx.views.values()) { try { if (v._dtView && !v._dtView.webContents.isDestroyed()) v._dtView.webContents.destroy(); } catch {} }
     try { if (ctx.popupView && !ctx.popupView.webContents.isDestroyed()) ctx.popupView.webContents.destroy(); } catch {}
     for (const view of ctx.views.values()) {
       try {
@@ -596,6 +642,7 @@ function createTab(ctx, url = 'omcomium://newtab') {
   // Paint dark (not white) until the page's first frame, so new tabs and
   // navigations don't flash white.
   view.setBackgroundColor(ctx.incognito ? '#0b0814' : '#080b14');
+  view._favByOrigin = new Map();
   ctx.views.set(tabId, view);
   const webContentsId = view.webContents.id;
   view._omcomiumWebContentsId = webContentsId; // captured once, used for cleanup even after destruction
@@ -609,7 +656,13 @@ function createTab(ctx, url = 'omcomium://newtab') {
       history = history.slice(0, 2000);
       writeJson(historyFile, history);
     }
-    safeSend(ctx, 'tab-favicon', { tabId, favicon: null });
+    // Reloading a page does not always fire 'page-favicon-updated' again
+    // (the icon is unchanged), so don't blank the tab icon: use our logo on
+    // internal pages and the icon we already saw for this site otherwise.
+    let fav = null;
+    if (isInternalUrl(u)) fav = require('url').pathToFileURL(path.join(__dirname, 'chrome', 'assets', 'logo.png')).href;
+    else { try { fav = view._favByOrigin.get(new URL(u).origin) || null; } catch {} }
+    safeSend(ctx, 'tab-favicon', { tabId, favicon: fav });
     applyStoredZoom(ctx, tabId, view);
     ctx.blockedCounts.set(tabId, 0);
     safeSend(ctx, 'blocked-count', { tabId, count: 0 });
@@ -622,6 +675,7 @@ function createTab(ctx, url = 'omcomium://newtab') {
   });
   view.webContents.on('page-favicon-updated', (e, favicons) => {
     if (favicons && favicons.length) {
+      try { view._favByOrigin.set(new URL(view.webContents.getURL()).origin, favicons[0]); } catch {}
       safeSend(ctx, 'tab-favicon', { tabId, favicon: favicons[0] });
     }
   });
@@ -786,7 +840,7 @@ function createTab(ctx, url = 'omcomium://newtab') {
       }
       items.push({ type: 'separator' });
     }
-    items.push({ label: 'Inspect', click: () => view.webContents.inspectElement(params.x, params.y) });
+    items.push({ label: 'Inspect', click: () => openDevToolsLeft(ctx, view, { x: params.x, y: params.y }) });
 
     Menu.buildFromTemplate(items).popup({ window: ctx.window });
   });
@@ -836,6 +890,7 @@ function switchTab(ctx, tabId) {
   ctx.activeTabId = tabId;
   ctx.viewHiddenForPanel = false;
   ctx.window.setBrowserView(view);
+  if (view._dtView && !view._dtView.webContents.isDestroyed()) ctx.window.addBrowserView(view._dtView);
   resizeActiveView(ctx);
   keepPopupOnTop(ctx);
   sendState(ctx);
@@ -861,6 +916,11 @@ function closeTab(ctx, tabId) {
         ctx.window.setFullScreen(false);
       }
     }
+  }
+  if (view._dtView) {
+    try { ctx.window.removeBrowserView(view._dtView); } catch {}
+    try { if (!view._dtView.webContents.isDestroyed()) view._dtView.webContents.destroy(); } catch {}
+    view._dtView = null;
   }
   ctx.views.delete(tabId);
   ctx.webContentsIdToTab.delete(view._omcomiumWebContentsId);
