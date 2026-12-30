@@ -196,7 +196,12 @@ function setupAdBlockerFor(sess, ctx) {
   });
 }
 
+const downloadSessions = new WeakSet();
 function setupDownloadManagerFor(sess) {
+  // Reopening Incognito reuses the same session object: only listen once, or
+  // every download would be recorded (and popped up) twice, three times, ...
+  if (downloadSessions.has(sess)) return;
+  downloadSessions.add(sess);
   sess.on('will-download', (event, item) => {
     const id = `dl-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
     const entry = {
@@ -397,8 +402,8 @@ function runPageAction(ctx, action) {
   const wc = view.webContents;
   const url = wc.getURL();
   if (action === 'devtools') {
-    if (view._dtView) { try { wc.closeDevTools(); } catch {} closeDevToolsLeft(ctx, view); }
-    else openDevToolsLeft(ctx, view);
+    if (view._dtView) { try { wc.closeDevTools(); } catch {} closeDevTools(ctx, view); }
+    else openDevTools(ctx, view);
   } else if (action === 'print') {
     wc.print({ printBackground: true });
   } else if (action === 'save' && !isInternalUrl(url)) {
@@ -417,23 +422,23 @@ function setBoundsIfChanged(view, b) {
   view.setBounds(b);
 }
 
-// ---- Developer tools docked on the LEFT ----
-// Electron can't dock DevTools to the left of a BrowserView by itself, so the
-// DevTools are rendered into a second view that sits beside the page.
+// ---- Developer tools docked on the RIGHT ----
+// Electron can't dock DevTools beside a BrowserView by itself, so the
+// DevTools are rendered into a second view that sits next to the page.
 const DEVTOOLS_MIN_W = 340;
 function applyBounds(view, b) {
   const dt = view._dtView;
   const live = dt && !dt.webContents.isDestroyed();
   if (live && b.width > 0) {
     const dtW = Math.max(160, Math.min(b.width - 200, Math.max(DEVTOOLS_MIN_W, Math.round(b.width * 0.42))));
-    setBoundsIfChanged(dt, { x: b.x, y: b.y, width: dtW, height: b.height });
-    setBoundsIfChanged(view, { x: b.x + dtW, y: b.y, width: b.width - dtW, height: b.height });
+    setBoundsIfChanged(view, { x: b.x, y: b.y, width: b.width - dtW, height: b.height });
+    setBoundsIfChanged(dt, { x: b.x + b.width - dtW, y: b.y, width: dtW, height: b.height });
   } else {
     if (live) setBoundsIfChanged(dt, { x: 0, y: 0, width: 0, height: 0 });
     setBoundsIfChanged(view, b);
   }
 }
-function closeDevToolsLeft(ctx, view) {
+function closeDevTools(ctx, view) {
   const dt = view._dtView;
   if (!dt) return;
   view._dtView = null;
@@ -441,7 +446,7 @@ function closeDevToolsLeft(ctx, view) {
   if (!dt.webContents.isDestroyed()) dt.webContents.destroy();
   resizeActiveView(ctx);
 }
-function openDevToolsLeft(ctx, view, inspectAt) {
+function openDevTools(ctx, view, inspectAt) {
   const wc = view.webContents;
   if (wc.isDestroyed() || !ctx.window || ctx.window.isDestroyed()) return;
   if (!view._dtView) {
@@ -449,7 +454,7 @@ function openDevToolsLeft(ctx, view, inspectAt) {
     dt.setBackgroundColor('#1f1f23');
     view._dtView = dt;
     wc.setDevToolsWebContents(dt.webContents);
-    wc.once('devtools-closed', () => closeDevToolsLeft(ctx, view));
+    wc.once('devtools-closed', () => closeDevTools(ctx, view));
     wc.openDevTools({ mode: 'detach' });
     if (ctx.views.get(ctx.activeTabId) === view) {
       ctx.window.addBrowserView(dt);
@@ -621,7 +626,15 @@ function createBrowserWindow(ctx) {
       } catch {}
     }
     contextsByWebContentsId.delete(winWebContentsId);
-    if (ctx.incognito) incognitoCtx = null;
+    if (ctx.incognito) {
+      incognitoCtx = null;
+      // The 'incognito' partition lives as long as the app does, so wipe it:
+      // otherwise cookies and logins would reappear in the next Incognito window.
+      const s = session.fromPartition('incognito');
+      s.clearStorageData().catch(() => {});
+      s.clearCache().catch(() => {});
+      s.clearAuthCache().catch(() => {});
+    }
   });
 
   attachShortcuts(win.webContents, ctx);
@@ -651,7 +664,7 @@ function createTab(ctx, url = 'omcomium://newtab') {
   attachShortcuts(view.webContents, ctx);
 
   view.webContents.on('did-navigate', (e, u) => {
-    if (!ctx.incognito && u && !u.startsWith('data:') && !u.startsWith('omcomium://') && !u.startsWith('view-source:')) {
+    if (!ctx.incognito && u && !u.startsWith('data:') && !u.startsWith('omcomium://') && !u.startsWith('view-source:') && !u.startsWith('file:') && !isInternalUrl(u)) {
       history.unshift({ url: u, title: view.webContents.getTitle() || u, time: Date.now() });
       history = history.slice(0, 2000);
       writeJson(historyFile, history);
@@ -840,7 +853,7 @@ function createTab(ctx, url = 'omcomium://newtab') {
       }
       items.push({ type: 'separator' });
     }
-    items.push({ label: 'Inspect', click: () => openDevToolsLeft(ctx, view, { x: params.x, y: params.y }) });
+    items.push({ label: 'Inspect', click: () => openDevTools(ctx, view, { x: params.x, y: params.y }) });
 
     Menu.buildFromTemplate(items).popup({ window: ctx.window });
   });
@@ -1091,7 +1104,10 @@ ipcMain.handle('remove-bookmark', (e, url) => {
   writeJson(bookmarksFile, bookmarks);
   return bookmarks;
 });
+const isRealHistoryUrl = (h) => h && h.url && !/^file:/i.test(h.url) && !isInternalUrl(h.url);
 ipcMain.handle('get-history', (e) => {
+  // Older versions saved internal pages (new tab, error pages) here; hide them.
+  history = history.filter(isRealHistoryUrl);
   // Incognito windows still see pre-existing history for address-bar
   // suggestions (matches real browsers) but never contribute new entries
   // to it — see the did-navigate handler in createTab.
