@@ -49,12 +49,16 @@ echo "Downloading $(basename "$IMG_URL")..."
 curl -fL --progress-bar -o "$DIR/Omcomium.AppImage.part" "$IMG_URL"
 mv "$DIR/Omcomium.AppImage.part" "$DIR/Omcomium.AppImage"
 chmod +x "$DIR/Omcomium.AppImage"
+ICON="$HOME/.local/share/icons/omcomium.png"
+mkdir -p "$(dirname "$ICON")"
+curl -fsSL -o "$ICON" "https://raw.githubusercontent.com/$REPO/main/build/icon.png" || true
 ln -sf "$DIR/Omcomium.AppImage" "$HOME/.local/bin/omcomium"
 cat > "$APPS/omcomium.desktop" <<DESK
 [Desktop Entry]
 Type=Application
 Name=Omcomium Browser
 Comment=Fast, private browser
+Icon=$ICON
 Exec=$DIR/Omcomium.AppImage --no-sandbox %U
 Terminal=false
 Categories=Network;WebBrowser;
