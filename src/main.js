@@ -50,7 +50,7 @@ const SEARCH_ENGINES = {
   bing: { name: 'Bing', url: 'https://www.bing.com/search?q=%s' },
   brave: { name: 'Brave Search', url: 'https://search.brave.com/search?q=%s' }
 };
-let settings = Object.assign({ searchEngine: 'google' }, readJson(settingsFile, {}));
+let settings = Object.assign({ searchEngine: 'google', verticalTabs: false, sidebarCollapsed: false }, readJson(settingsFile, {}));
 if (!SEARCH_ENGINES[settings.searchEngine]) settings.searchEngine = 'google';
 function searchTemplate() { return SEARCH_ENGINES[settings.searchEngine].url; }
 function searchUrlFor(query) { return searchTemplate().replace('%s', () => encodeURIComponent(query)); }
@@ -58,6 +58,8 @@ function settingsPayload() {
   return {
     searchEngine: settings.searchEngine,
     searchTemplate: searchTemplate(),
+    verticalTabs: !!settings.verticalTabs,
+    sidebarCollapsed: !!settings.sidebarCollapsed,
     engines: Object.entries(SEARCH_ENGINES).map(([id, e]) => ({ id, name: e.name }))
   };
 }
@@ -273,6 +275,7 @@ class Ctx {
     this.viewHiddenForPanel = false;
     this.findBarVisible = false;
     this.htmlFullscreen = false; // true while a page (e.g. a video player) is in HTML5 fullscreen
+    this.sidebarWidth = 0;      // width of the vertical-tabs sidebar (0 = top tabs)
     this.popupView = null;      // Chrome-style download popup (a small overlay view)
     this.popupVisible = false;
     this.popupTimer = null;
@@ -483,7 +486,8 @@ function resizeActiveView(ctx) {
     return;
   }
   const findOffset = ctx.findBarVisible ? FIND_BAR_HEIGHT : 0;
-  applyBounds(view, { x: 0, y: TOOLBAR_HEIGHT + findOffset, width: w, height: h - TOOLBAR_HEIGHT - findOffset });
+  const sw = Math.min(ctx.sidebarWidth || 0, Math.max(0, w - 200));
+  applyBounds(view, { x: sw, y: TOOLBAR_HEIGHT + findOffset, width: w - sw, height: h - TOOLBAR_HEIGHT - findOffset });
 }
 
 function sendState(ctx) {
@@ -1131,6 +1135,19 @@ ipcMain.handle('set-search-engine', (e, id) => {
   writeJson(settingsFile, settings);
   for (const c of allContexts()) safeSend(c, 'settings-changed', settingsPayload());
   return settingsPayload();
+});
+ipcMain.handle('set-tab-layout', (e, opts) => {
+  if (opts && typeof opts.vertical === 'boolean') settings.verticalTabs = opts.vertical;
+  if (opts && typeof opts.collapsed === 'boolean') settings.sidebarCollapsed = opts.collapsed;
+  writeJson(settingsFile, settings);
+  for (const c of allContexts()) safeSend(c, 'settings-changed', settingsPayload());
+  return settingsPayload();
+});
+ipcMain.handle('set-sidebar-width', (e, w) => {
+  const ctx = ctxFromEvent(e);
+  if (!ctx) return;
+  ctx.sidebarWidth = Math.max(0, Math.min(400, Number(w) || 0));
+  resizeActiveView(ctx);
 });
 ipcMain.handle('reset-zoom', (e) => { const ctx = ctxFromEvent(e); if (ctx) changeZoom(ctx, 0); });
 ipcMain.handle('page-action', (e, action) => runPageAction(ctxFromEvent(e), action));

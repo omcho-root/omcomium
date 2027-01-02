@@ -289,3 +289,13 @@ This sets `"omcomium": { "pack": N }` in `package.json`, names the GitHub releas
 
 - When a download starts, a Chrome-style popup appears under the toolbar with progress, **Open**, **Show in folder** and **Cancel**. It hides by itself after a few seconds (it stays while the mouse is over it); **Show all downloads** opens the full list.
 - On the new-tab page, click the **Omcomium** logo (top-left) for a terminal with the logo spinning in ASCII. Press Esc to close.
+
+## Side tabs
+Click the layout button at the left of the tab strip (or Settings → Tab layout → Side tabs) to move tabs into a vertical sidebar like Firefox. Use the collapse button to shrink the sidebar to icons. Drag tabs to reorder them. Switch back to top tabs the same way.
+
+## Installing on Linux
+One-line install (Debian/Ubuntu use the .deb, other distros get the AppImage):
+
+    curl -fsSL https://raw.githubusercontent.com/omcho-root/omcomium/main/scripts/install-linux.sh | bash
+
+Add `--appimage` to force the AppImage. To publish Linux builds, run `./scripts/release-linux.sh "notes"` on Linux or WSL (Node 22+, `gh` logged in, project on the Linux filesystem) after publishing the Windows release. The Update Manager on Linux picks the .deb or the AppImage automatically.

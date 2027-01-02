@@ -1,6 +1,6 @@
 {
   "name": "mini-browser",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Omcomium Browser — a lightweight custom browser built with Electron",
   "main": "src/main.js",
   "scripts": {
@@ -46,6 +46,7 @@
       "target": ["AppImage", "deb"],
       "icon": "build/icon.png",
       "category": "Network",
+      "artifactName": "Omcomium-Browser-${version}-${arch}.${ext}",
       "maintainer": "you@example.com"
     },
     "nsis": {

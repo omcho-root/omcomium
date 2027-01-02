@@ -344,7 +344,8 @@ async function doDownload() {
 async function doInstall() {
   const r = await api.install();
   if (!r.ok) { phase = 'error'; err = r.error; render(); }
-  else if (r.folder) { err = null; document.querySelector('.body p').textContent = 'The update file was opened in its folder. Run it to finish updating.'; }
+  else if (r.opened) { document.querySelector('.body p').textContent = 'The installer was opened. Follow its steps, then restart Omcomium.'; }
+  else if (r.folder) { err = null; document.querySelector('.body p').textContent = 'The update file was opened in its folder. Run it to finish updating, then restart Omcomium.'; }
 }
 api.onProgress((p) => {
   prog = p;

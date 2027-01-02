@@ -73,9 +73,17 @@ async function readFeed() {
 
   let info;
   if (isRepo) {
-    const want = process.platform === 'win32' ? /setup.*\.exe$/i : process.platform === 'linux' ? /\.appimage$/i : /$^/;
     const assets = data.assets || [];
-    const asset = assets.find(a => want.test(a.name)) || assets.find(a => /\.exe$/i.test(a.name) && process.platform === 'win32');
+    let asset;
+    if (process.platform === 'win32') {
+      asset = assets.find(a => /setup.*\.exe$/i.test(a.name)) || assets.find(a => /\.exe$/i.test(a.name));
+    } else if (process.platform === 'linux') {
+      // Running from an AppImage? Update with an AppImage. Installed from the
+      // .deb? Update with the .deb. Fall back to whichever exists.
+      const deb = assets.find(a => /\.deb$/i.test(a.name));
+      const img = assets.find(a => /\.appimage$/i.test(a.name));
+      asset = process.env.APPIMAGE ? (img || deb) : (deb || img);
+    }
     info = {
       version: String(data.tag_name || '').replace(/^v/i, ''),
       pack: Number((/Pack\s*(\d+)/i.exec(`${data.name || ''} ${data.tag_name || ''}`) || [])[1]) || 0,
@@ -173,6 +181,16 @@ async function install() {
     if (err) throw fail('LAUNCH', `Couldn't start the installer: ${err}`);
     setTimeout(() => app.quit(), 600);
     return { quitting: true };
+  }
+  if (process.platform === 'linux') {
+    const f = downloaded.file;
+    if (f.toLowerCase().endsWith('.deb')) {
+      // Opens the system's package installer (Software / GDebi) on the .deb.
+      const err = await shell.openPath(f);
+      if (err) { shell.showItemInFolder(f); return { quitting: false, folder: true }; }
+      return { quitting: false, opened: true };
+    }
+    try { fs.chmodSync(f, 0o755); } catch {}   // AppImages must be executable
   }
   shell.showItemInFolder(downloaded.file);
   return { quitting: false, folder: true };

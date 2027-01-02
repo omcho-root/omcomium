@@ -568,10 +568,56 @@
     background: #ffb02e; box-shadow: 0 0 0 2px #0e1424, 0 0 10px rgba(255,176,46,.8);
   }
   .settings-status.has-update { color: #ffc766; }
+
+  /* ---------- Side tabs (vertical layout) ---------- */
+  #layout-toggle {
+    -webkit-app-region: no-drag; flex: none; width: 28px; height: 28px; margin-right: 6px;
+    display: flex; align-items: center; justify-content: center; border: 0; border-radius: 8px;
+    background: none; color: var(--text-dim); cursor: pointer;
+  }
+  #layout-toggle svg { width: 17px; height: 17px; }
+  #layout-toggle:hover { color: var(--text); background: var(--glass-hover); }
+  body.vtabs #layout-toggle { color: var(--accent); }
+  #sidebar { display: none; }
+  body.vtabs #sidebar {
+    display: flex; flex-direction: column; gap: 8px;
+    position: fixed; left: 0; top: 84px; bottom: 0; width: 232px; padding: 8px 8px 10px; z-index: 5;
+    background: linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.02));
+    border-right: 1px solid var(--edge);
+  }
+  body.vtabs.side-collapsed #sidebar { width: 52px; padding: 8px 6px 10px; }
+  .side-head { display: flex; gap: 6px; flex: none; }
+  .side-new, .side-collapse {
+    display: flex; align-items: center; gap: 8px; height: 34px; border: 1px solid var(--edge); border-radius: 10px;
+    background: var(--glass); color: var(--text-dim); cursor: pointer; font: inherit; font-size: 12.5px;
+  }
+  .side-new { flex: 1; padding: 0 11px; min-width: 0; }
+  .side-new svg, .side-collapse svg { width: 16px; height: 16px; flex: none; }
+  .side-collapse { width: 34px; justify-content: center; flex: none; }
+  .side-new:hover, .side-collapse:hover { color: var(--text); background: var(--glass-hover); }
+  body.side-collapsed .side-head { flex-direction: column; }
+  body.side-collapsed .side-new { justify-content: center; padding: 0; flex: none; }
+  body.side-collapsed .side-new span { display: none; }
+  body.side-collapsed .side-collapse { width: 100%; }
+  body.side-collapsed .side-collapse svg { transform: scaleX(-1); }
+  #side-host { flex: 1; min-height: 0; display: flex; }
+  body.vtabs #tabbar .new-tab-btn { display: none; }
+  body.vtabs #tabs {
+    flex-direction: column; align-items: stretch; flex: 1; width: 100%; max-width: none; gap: 3px; padding: 0;
+    overflow-x: hidden; overflow-y: auto; scrollbar-width: thin;
+  }
+  body.vtabs .tab { width: 100%; min-width: 0; max-width: none; height: 36px; border-radius: 10px; }
+  body.vtabs .tab.pinned .tab-title::before { content: '\1F4CC\00a0'; font-size: 10px; opacity: .7; }
+  body.side-collapsed .tab { padding: 0; justify-content: center; }
+  body.side-collapsed .tab .tab-title, body.side-collapsed .tab .tab-close, body.side-collapsed .tab .tab-audio { display: none; }
+  body.vtabs #find-bar { right: 14px; }
 </style>
 </head>
 <body>
   <div id="tabbar">
+    <button id="layout-toggle" title="Switch between top tabs and side tabs" aria-label="Switch between top tabs and side tabs">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M9.5 4.5v15"/></svg>
+    </button>
     <span class="incognito-pill">
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11h18M6 11l1.6-5.2A1.5 1.5 0 0 1 9 4.8h6a1.5 1.5 0 0 1 1.4 1L18 11"/><circle cx="8" cy="16.5" r="2.6"/><circle cx="16" cy="16.5" r="2.6"/><path d="M10.6 16h2.8"/></svg>
       Incognito
@@ -581,6 +627,13 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
     </div>
   </div>
+  <aside id="sidebar" aria-label="Tabs">
+    <div class="side-head">
+      <button class="side-new" id="side-new" title="New tab (Ctrl+T)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>New tab</span></button>
+      <button class="side-collapse" id="side-collapse" title="Collapse or expand the sidebar" aria-label="Collapse or expand the sidebar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+    </div>
+    <div id="side-host"></div>
+  </aside>
   <div id="toolbar">
     <div id="toolbar-left">
       <button class="nav-btn" id="back" title="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>

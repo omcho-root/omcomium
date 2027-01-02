@@ -3,6 +3,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('browserAPI', {
   newTab: (url) => ipcRenderer.invoke('new-tab', url),
   getTabs: () => ipcRenderer.invoke('get-tabs'),
+  setTabLayout: (opts) => ipcRenderer.invoke('set-tab-layout', opts),
+  setSidebarWidth: (w) => ipcRenderer.invoke('set-sidebar-width', w),
   getUpdateStatus: () => ipcRenderer.invoke('get-update-status'),
   onUpdateAvailable: (cb) => ipcRenderer.on('update-available', (e, data) => cb(data)),
   switchTab: (tabId) => ipcRenderer.invoke('switch-tab', tabId),

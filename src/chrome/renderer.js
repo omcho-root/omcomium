@@ -234,17 +234,18 @@ window.browserAPI.onTabAudio(({ tabId, audible, muted }) => {
 function onTabPointerDown(e, tabId, el) {
   if (e.button !== 0) return;
   if (tabId !== activeTabId) activateTabFast(tabId);
-  const startX = e.clientX;
+  const vert = document.body.classList.contains('vtabs');
+  const startX = vert ? e.clientY : e.clientX;   // 'X' = position along the tab strip's axis
   let started = false;
   try { el.setPointerCapture(e.pointerId); } catch {}
 
   const onMove = (ev) => {
     if (!started) {
-      if (Math.abs(ev.clientX - startX) < 6) return;
+      if (Math.abs((vert ? ev.clientY : ev.clientX) - startX) < 6) return;
       started = true;
-      beginTabDrag(tabId, el, startX);
+      beginTabDrag(tabId, el, startX, vert);
     }
-    updateTabDrag(ev.clientX);
+    updateTabDrag(vert ? ev.clientY : ev.clientX);
   };
   const onUp = () => {
     window.removeEventListener('pointermove', onMove);
@@ -257,31 +258,32 @@ function onTabPointerDown(e, tabId, el) {
   window.addEventListener('pointercancel', onUp);
 }
 
-function beginTabDrag(tabId, el, startX) {
+function beginTabDrag(tabId, el, startX, vert) {
   const els = Array.from(tabsEl.querySelectorAll('.tab'));
   const rects = els.map(x => x.getBoundingClientRect());
   const fromIdx = els.indexOf(el);
-  dragState = { tabId, el, els, rects, fromIdx, toIdx: fromIdx, startX, slot: rects[fromIdx].width + 4 };
+  dragState = { tabId, el, els, rects, fromIdx, toIdx: fromIdx, startX, vert, slot: vert ? rects[fromIdx].height + 3 : rects[fromIdx].width + 4 };
   el.classList.add('dragging');
   tabsEl.classList.add('is-dragging');
 }
 
-function updateTabDrag(clientX) {
+function updateTabDrag(clientPos) {
   const d = dragState;
   if (!d) return;
+  const P = d.vert ? 'top' : 'left', S = d.vert ? 'height' : 'width', T = d.vert ? 'translateY' : 'translateX';
   const pinnedCount = tabs.filter(t => t.pinned).length;
   const isPinned = !!tabs[d.fromIdx].pinned;
   const minIdx = isPinned ? 0 : pinnedCount;
   const maxIdx = isPinned ? pinnedCount - 1 : tabs.length - 1;
   const base = d.rects[d.fromIdx];
-  let dx = clientX - d.startX;
-  dx = Math.max(d.rects[minIdx].left - base.left, Math.min(d.rects[maxIdx].left - base.left, dx));
-  d.el.style.transform = `translateX(${dx}px)`;
+  let dx = clientPos - d.startX;
+  dx = Math.max(d.rects[minIdx][P] - base[P], Math.min(d.rects[maxIdx][P] - base[P], dx));
+  d.el.style.transform = `${T}(${dx}px)`;
 
-  const center = base.left + base.width / 2 + dx;
+  const center = base[P] + base[S] / 2 + dx;
   let to = d.fromIdx;
   for (let i = minIdx; i <= maxIdx; i++) {
-    const mid = d.rects[i].left + d.rects[i].width / 2;
+    const mid = d.rects[i][P] + d.rects[i][S] / 2;
     if (i < d.fromIdx && center < mid) to = Math.min(to, i);
     if (i > d.fromIdx && center > mid) to = Math.max(to, i);
   }
@@ -291,7 +293,7 @@ function updateTabDrag(clientX) {
     let shift = 0;
     if (d.fromIdx < to && i > d.fromIdx && i <= to) shift = -d.slot;
     else if (d.fromIdx > to && i >= to && i < d.fromIdx) shift = d.slot;
-    x.style.transform = shift ? `translateX(${shift}px)` : '';
+    x.style.transform = shift ? `${T}(${shift}px)` : '';
   });
 }
 
@@ -299,6 +301,8 @@ function endTabDrag() {
   const d = dragState;
   dragState = null;
   tabsEl.classList.remove('is-dragging');
+  // Tabs are reused between renders now, so undo the drag's inline offsets.
+  if (d) d.els.forEach(x => { x.style.transform = ''; x.classList.remove('dragging'); });
   if (d && d.toIdx !== d.fromIdx) {
     const [moved] = tabs.splice(d.fromIdx, 1);
     tabs.splice(d.toIdx, 0, moved);
@@ -812,6 +816,13 @@ function renderSettingsPanel() {
       <div class="engine-row">${engineChips}</div>
     </div>
     <div class="settings-section">
+      <div class="settings-label">Tab layout</div>
+      <div class="engine-row">
+        <button class="engine-chip${currentSettings.verticalTabs ? '' : ' active'}" data-layout="top">Top tabs</button>
+        <button class="engine-chip${currentSettings.verticalTabs ? ' active' : ''}" data-layout="side">Side tabs</button>
+      </div>
+    </div>
+    <div class="settings-section">
       <div class="settings-label">This page</div>
       <div class="tool-grid">
         <button class="tool-btn" data-action="reader">Reader view <kbd>Ctrl+Shift+R</kbd></button>
@@ -836,8 +847,11 @@ function renderSettingsPanel() {
       <div class="settings-status">${IS_INCOGNITO ? 'Extensions are off in Incognito windows.' : 'Add Chrome extensions (experimental).'}</div>
       <button class="settings-btn" id="open-extensions-btn">Extensions (beta)</button>
     </div>`;
-  panel.querySelectorAll('.engine-chip').forEach(chip => {
+  panel.querySelectorAll('.engine-chip[data-engine]').forEach(chip => {
     chip.onclick = () => window.browserAPI.setSearchEngine(chip.dataset.engine);
+  });
+  panel.querySelectorAll('.engine-chip[data-layout]').forEach(chip => {
+    chip.onclick = () => window.browserAPI.setTabLayout({ vertical: chip.dataset.layout === 'side' });
   });
   panel.querySelectorAll('.tool-btn').forEach(btn => {
     btn.onclick = () => {
@@ -993,3 +1007,26 @@ window.browserAPI.onUpdateAvailable(({ version }) => showUpdateBadge(version));
 // The popup is a separate overlay view; any click in the browser chrome dismisses it.
 document.addEventListener('pointerdown', () => window.browserAPI.hideDownloadPopup());
 window.browserAPI.onOpenDownloadsPanel(() => downloadsToggle.click());
+
+// ---- Side tabs (vertical layout) ----
+const tabbarEl = document.getElementById('tabbar');
+const sideHost = document.getElementById('side-host');
+let lastSidebarW = null;
+function applyTabLayout() {
+  const vertical = !!currentSettings.verticalTabs;
+  const collapsed = vertical && !!currentSettings.sidebarCollapsed;
+  document.body.classList.toggle('vtabs', vertical);
+  document.body.classList.toggle('side-collapsed', collapsed);
+  // The same tab strip element is moved, so tabs keep their state while switching.
+  if (vertical && tabsEl.parentElement !== sideHost) sideHost.appendChild(tabsEl);
+  else if (!vertical && tabsEl.parentElement !== tabbarEl) tabbarEl.insertBefore(tabsEl, newTabBtn);
+  const w = vertical ? (collapsed ? 52 : 232) : 0;
+  if (w !== lastSidebarW) { lastSidebarW = w; window.browserAPI.setSidebarWidth(w); }
+  const activeEl = tabsEl.querySelector('.tab.active');
+  if (activeEl && activeEl.scrollIntoView) activeEl.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+document.getElementById('layout-toggle').onclick = () => window.browserAPI.setTabLayout({ vertical: !currentSettings.verticalTabs });
+document.getElementById('side-new').onclick = () => newTab();
+document.getElementById('side-collapse').onclick = () => window.browserAPI.setTabLayout({ collapsed: !currentSettings.sidebarCollapsed });
+window.browserAPI.getSettings().then(v => { currentSettings = v; applyTabLayout(); });
+window.browserAPI.onSettingsChanged(v => { currentSettings = v; applyTabLayout(); });
