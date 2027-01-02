@@ -1017,6 +1017,7 @@ function findFileArg(argv) {
   return null;
 }
 
+if (process.platform === 'linux') { try { app.setDesktopName('omcomium.desktop'); } catch {} }
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) {
   // Another copy of Omcomium is already running — hand it whatever file

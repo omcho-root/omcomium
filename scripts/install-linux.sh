@@ -63,6 +63,7 @@ Exec=$DIR/Omcomium.AppImage --no-sandbox %U
 Terminal=false
 Categories=Network;WebBrowser;
 MimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;
+StartupNotify=true
 StartupWMClass=Omcomium Browser
 DESK
 command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$APPS" >/dev/null 2>&1 || true
