@@ -3,6 +3,7 @@
 #   curl -fsSL https://raw.githubusercontent.com/omcho-root/omcomium/main/scripts/install-linux.sh | bash
 #
 # Debian/Ubuntu/Mint: installs the .deb with apt (asks for sudo).
+# Arch/Manjaro/etc.:  installs fuse2 via pacman, then the AppImage.
 # Other distros:      installs the AppImage under ~/.local and adds a menu entry.
 # Force the AppImage on any distro with:  ... | bash -s -- --appimage
 set -euo pipefail
@@ -39,6 +40,11 @@ fi
 [ -n "$IMG_URL" ] || { echo "No Linux download found in the latest release yet." >&2; exit 1; }
 DIR="$HOME/.local/share/omcomium"; APPS="$HOME/.local/share/applications"
 mkdir -p "$DIR" "$APPS" "$HOME/.local/bin"
+# AppImages need FUSE 2. Arch does not ship it by default.
+if command -v pacman >/dev/null 2>&1 && ! pacman -Qq fuse2 >/dev/null 2>&1; then
+  echo "Arch Linux detected: installing fuse2 (needed by AppImages, asks for your password)..."
+  sudo pacman -S --needed --noconfirm fuse2
+fi
 echo "Downloading $(basename "$IMG_URL")..."
 curl -fL --progress-bar -o "$DIR/Omcomium.AppImage.part" "$IMG_URL"
 mv "$DIR/Omcomium.AppImage.part" "$DIR/Omcomium.AppImage"
