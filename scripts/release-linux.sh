@@ -18,7 +18,11 @@ TAG="v$VERSION"
 command -v gh >/dev/null || { echo "Install the GitHub CLI first: https://cli.github.com" >&2; exit 1; }
 echo "Building Omcomium $VERSION for Linux..."
 npm install
-npm run build:linux
+if ! npm run build:linux; then
+  # The .deb step needs Debian tools and often fails on Arch/Fedora. The AppImage is enough.
+  echo "Full build failed (probably the .deb). Building the AppImage only..."
+  npx electron-builder --linux AppImage
+fi
 
 shopt -s nullglob
 FILES=(dist/Omcomium-Browser-"$VERSION"-*.AppImage dist/Omcomium-Browser-"$VERSION"-*.deb)
