@@ -191,6 +191,23 @@ async function install() {
       return { quitting: false, opened: true };
     }
     try { fs.chmodSync(f, 0o755); } catch {}   // AppImages must be executable
+    const target = process.env.APPIMAGE;
+    if (target && f.toLowerCase().endsWith('.appimage')) {
+      // Replace the AppImage we are running from, then start the new one.
+      try {
+        const tmp = target + '.new';
+        fs.copyFileSync(f, tmp);
+        fs.chmodSync(tmp, 0o755);
+        fs.renameSync(tmp, target);   // safe while the old one is running
+        const { spawn } = require('child_process');
+        const child = spawn(target, ['--no-sandbox'], { detached: true, stdio: 'ignore' });
+        child.unref();
+        setTimeout(() => app.quit(), 600);
+        return { quitting: true };
+      } catch (e) {
+        throw fail('LAUNCH', `Couldn't replace the AppImage: ${e.message}`);
+      }
+    }
   }
   shell.showItemInFolder(downloaded.file);
   return { quitting: false, folder: true };
